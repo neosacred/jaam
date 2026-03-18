@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Event Editor</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600&family=Share+Tech+Mono&family=Playfair+Display:ital,wght@0,700;1,700&family=Anton&family=Montserrat:wght@700;900&family=Oswald:wght@400;600;700&family=Raleway:wght@700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+/* ── Global mobile base ── */
+html { -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+input, select, textarea, button { font-size: 16px !important; } /* prevent iOS zoom on focus */
+@media (max-width: 600px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --black:   #0a0a0a;
+  --deep:    #0f0f13;
+  --surface: #141418;
+  --panel:   #1a1a20;
+  --border:  rgba(255,255,255,0.08);
+  --electric:#FF7A2F;
+  --red:     #FF2200;
+  --white:   #ffffff;
+  --muted:   #888899;
+  --success: #00e57a;
+  --danger:  #ff4455;
+}
+
+body {
+  background: var(--black);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  height: 52px;
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 16px;
+  flex-shrink: 0;
+  z-index: 100;
+}
+.topbar-logo {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  letter-spacing: 2px;
+  color: var(--white);
+  text-decoration: none;
+}
+.topbar-logo span { color: var(--electric); }
+.topbar-sep { width: 1px; height: 24px; background: var(--border); }
+.topbar-event-name {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  text-transform: uppercase;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-event-name span { color: var(--white); }
+
+.topbar-actions { display: flex; gap: 8px; margin-left: auto; }
+.topbar-btn {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 7px 16px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.topbar-btn:hover { border-color: var(--electric); color: var(--electric); }
+.topbar-btn.primary {
+  background: var(--electric);
+  border-color: var(--electric);
+  color: var(--black);
+  font-weight: 700;
+}
+.topbar-btn.primary:hover { background: #ff9a5a; border-color: #ff9a5a; }
+.topbar-btn.primary.loading { opacity: 0.6; pointer-events: none; }
+.save-spinner {
+  width: 12px; height: 12px;
+  border: 2px solid rgba(0,0,0,0.3);
+  border-top-color: var(--black);
+  border-radius: 50%;
+  display: none;
+  animation: spin 0.7s linear infinite;
+}
+.topbar-btn.primary.loading .save-spinner { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── MAIN LAYOUT ── */
+.editor-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 280px 1fr 300px;
+  overflow: hidden;
+}
+
+/* ── PANELS ── */
+.panel {
+  background: var(--deep);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+.panel-section {
+  border-bottom: 1px solid var(--border);
+  padding: 16px;
+}
+.panel-section-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* form controls */
+.field-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 5px;
+  display: block;
+}
+.field-input {
+  width: 100%;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  font-size: 13px;
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color 0.2s;
+  margin-bottom: 10px;
+}
+.field-input:focus { border-color: var(--electric); }
+.field-input::placeholder { color: var(--muted); font-size: 12px; }
+textarea.field-input { resize: vertical; min-height: 70px; }
+select.field-input { cursor: pointer; -webkit-appearance: none; appearance: none; }
+select.field-input option { background: var(--black); }
+
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* ── CANVAS (MIDDLE) ── */
+.canvas-wrap {
+  background: #0d0d0d;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-y: auto;
+  padding: 32px 24px 60px;
+  gap: 32px;
+  position: relative;
+}
+.canvas-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.15);
+  align-self: flex-start;
+}
+
+/* ── TICKET PREVIEW ── */
+.ticket-preview {
+  width: 100%;
+  max-width: 560px;
+  background: #111115;
+  border: 1px solid rgba(255,255,255,0.08);
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.ticket-preview::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--tp-accent1, #FF2200), var(--tp-accent2, #FF7A2F));
+  z-index: 2;
+}
+
+/* Banner image area */
+.ticket-banner {
+  width: 100%;
+  height: 130px;
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.ticket-banner-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  transition: background-position 0.1s, background-size 0.1s;
+}
+.ticket-banner-gradient {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 70px;
+  background: linear-gradient(transparent, #111115);
+  z-index: 1;
+}
+.ticket-banner-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 72px;
+  letter-spacing: 8px;
+  color: rgba(255,122,47,0.06);
+  background: linear-gradient(135deg, #111115, #0a0a12);
+}
+
+/* Ticket body */
+.ticket-body {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.ticket-info {
+  padding: 14px 18px 18px;
+}
+.ticket-category {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 5px;
+}
+.ticket-title {
+  line-height: 1.05;
+  margin-bottom: 10px;
+  word-break: break-word;
+}
+.ticket-meta-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+}
+.ticket-meta-item {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ticket-code-area {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  margin-top: 8px;
+}
+.ticket-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border: 1px solid;
+  margin-top: 8px;
+}
+.ticket-stub {
+  width: 110px;
+  border-left: 1px dashed rgba(255,255,255,0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+  position: relative;
+  background: rgba(0,0,0,0.15);
+  gap: 8px;
+}
+.ticket-stub::before, .ticket-stub::after {
+  content: '';
+  position: absolute;
+  left: -10px;
+  width: 20px; height: 20px;
+  background: #0d0d0d;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.04);
+}
+.ticket-stub::before { top: -10px; }
+.ticket-stub::after  { bottom: -10px; }
+.ticket-stub-qr {
+  background: white;
+  padding: 5px;
+  width: 75px; height: 75px;
+  display: flex; align-items: center; justify-content: center;
+}
+.ticket-stub-qr svg { width: 65px; height: 65px; }
+.ticket-stub-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+/* ── EVENT PAGE PREVIEW ── */
+.page-preview {
+  width: 100%;
+  max-width: 560px;
+  min-height: 320px;
+  background: #111115;
+  border: 1px solid rgba(255,255,255,0.08);
+  position: relative;
+  overflow: hidden;
+}
+.page-preview-hero {
+  position: relative;
+  height: 200px;
+  overflow: hidden;
+}
+.page-preview-hero-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.5) saturate(1.3);
+}
+.page-preview-hero-gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 30%, #111115);
+}
+.page-preview-hero-content {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  padding: 20px 24px;
+}
+.page-preview-body {
+  padding: 20px 24px;
+}
+.page-preview-desc {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+.page-preview-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+.page-preview-buy-btn {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  background: var(--electric);
+  color: var(--black);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  margin-top: 16px;
+  text-align: center;
+}
+
+/* ── IMAGE EDITOR ── */
+.img-drop-zone {
+  border: 1px dashed rgba(255,122,47,0.3);
+  background: rgba(255,122,47,0.03);
+  height: 100px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 10px;
+  position: relative;
+  overflow: hidden;
+}
+.img-drop-zone:hover { border-color: var(--electric); background: rgba(255,122,47,0.07); }
+.img-drop-zone.has-img { height: 80px; }
+.img-drop-zone-preview {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.4;
+}
+.img-drop-zone-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  position: relative;
+  z-index: 1;
+}
+.img-drop-zone-hint {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: rgba(255,255,255,0.2);
+  letter-spacing: 0.08em;
+  margin-top: 4px;
+  position: relative;
+  z-index: 1;
+}
+.img-controls { display: flex; flex-direction: column; gap: 8px; }
+.img-control-row { display: flex; align-items: center; gap: 8px; }
+.img-control-lbl {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  text-transform: uppercase;
+  width: 30px;
+  flex-shrink: 0;
+}
+.slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  background: rgba(255,255,255,0.12);
+  outline: none;
+  cursor: pointer;
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 13px; height: 13px;
+  background: var(--electric);
+  border-radius: 50%;
+}
+.slider-val {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--electric);
+  width: 30px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* ── FONT PICKER ── */
+.font-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.font-card {
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: transparent;
+  text-align: left;
+}
+.font-card:hover { border-color: rgba(255,122,47,0.4); }
+.font-card.active { border-color: var(--electric); background: rgba(255,122,47,0.08); }
+.font-card-name {
+  font-size: 9px;
+  font-family: 'Share Tech Mono', monospace;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+.font-card-sample {
+  font-size: 18px;
+  line-height: 1;
+  color: var(--white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── COLOR SWATCHES ── */
+.color-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.color-swatch {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.color-swatch.active { border-color: var(--white); transform: scale(1.15); }
+.color-swatch:hover  { transform: scale(1.1); }
+.color-picker-custom {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255,255,255,0.2);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.color-picker-custom input[type="color"] {
+  position: absolute;
+  width: 200%;
+  height: 200%;
+  opacity: 0;
+  cursor: pointer;
+}
+.color-picker-custom-icon {
+  font-size: 11px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ── STYLE PRESETS ── */
+.preset-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.preset-card {
+  height: 60px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.preset-card:hover { border-color: rgba(255,122,47,0.4); }
+.preset-card.active { border-color: var(--electric); }
+.preset-card-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+}
+.preset-card-label {
+  position: absolute;
+  bottom: 4px; left: 6px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.7);
+}
+
+/* ── TEXT SIZE SLIDER ── */
+.size-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.size-lbl {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.12em;
+  color: var(--muted); text-transform: uppercase;
+  flex-shrink: 0; width: 56px;
+}
+
+/* ── TOAST ── */
+.toast {
+  position: fixed;
+  bottom: 24px; left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--electric);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  padding: 10px 20px;
+  color: var(--white);
+  z-index: 999;
+  transition: transform 0.3s cubic-bezier(0.16,1,0.3,1);
+  white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+.toast.success { border-left-color: var(--success); }
+.toast.error   { border-left-color: var(--danger); }
+
+/* ── LOADING OVERLAY ── */
+.loading-overlay {
+  position: fixed; inset: 0;
+  background: var(--black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 9999;
+  transition: opacity 0.4s;
+}
+.loading-overlay.hidden { opacity: 0; pointer-events: none; }
+.loading-logo {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 48px;
+  letter-spacing: 6px;
+  color: var(--white);
+}
+.loading-logo span { color: var(--electric); }
+.loading-bar {
+  width: 120px; height: 2px;
+  background: rgba(255,255,255,0.08);
+}
+.loading-bar-fill {
+  height: 100%;
+  background: var(--electric);
+  animation: loadbar 1.2s ease-in-out infinite;
+}
+@keyframes loadbar {
+  0%   { width: 0%; margin-left: 0; }
+  50%  { width: 60%; margin-left: 20%; }
+  100% { width: 0%; margin-left: 100%; }
+}
+
+/* scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+@media (max-width: 900px) {
+  .editor-layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; height: auto; overflow: visible; }
+  body { overflow: auto; height: auto; }
+  .panel { overflow: visible; }
+  .panel:last-child { border-left: none; border-top: 1px solid var(--border); }
+  .canvas-wrap { min-height: 400px; padding: 20px 16px 32px; }
+  .topbar { flex-wrap: wrap; height: auto; padding: 10px 14px; gap: 8px; min-height: 52px; }
+  .topbar-event-name { order: 3; width: 100%; font-size: 10px; display: none; }
+  .topbar-actions { gap: 6px; }
+  .topbar-btn { padding: 6px 12px; font-size: 9px; }
+}
+@media (max-width: 600px) {
+  .editor-layout { grid-template-columns: 1fr; }
+  .panel-section { padding: 12px; }
+  .font-grid { grid-template-columns: repeat(3, 1fr); }
+  .preset-grid { grid-template-columns: repeat(4, 1fr); }
+  .ticket-preview { max-width: 100%; }
+  .page-preview { max-width: 100%; }
+  .ticket-body { grid-template-columns: 1fr; }
+  .ticket-stub { width: 100%; border-left: none; border-top: 1px dashed rgba(255,255,255,0.1); flex-direction: row; justify-content: center; gap: 20px; padding: 12px; }
+  .ticket-stub::before, .ticket-stub::after { display: none; }
+  .field-row { grid-template-columns: 1fr; }
+  .topbar-btn:not(.primary):not([href]) { display: none; }
+  .topbar-btn[href] { display: inline-flex; }
+}
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loading-overlay">
+  <div class="loading-logo">JAA<span>M</span></div>
+  <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+</div>
+
+<!-- Top bar -->
+<div class="topbar">
+  <a href="jaam-event-admin.html" class="topbar-logo">JAA<span>M</span></a>
+  <div class="topbar-sep"></div>
+  <div class="topbar-event-name" id="topbar-event-name">
+    <span id="topbar-title">New Event</span>
+  </div>
+  <div class="topbar-actions">
+    <a href="jaam-event-admin.html" class="topbar-btn">← Back</a>
+    <button class="topbar-btn" onclick="resetForm()">↺ Reset</button>
+    <button class="topbar-btn primary" id="save-btn" onclick="saveEvent()">
+      <div class="save-spinner"></div>
+      <span id="save-btn-text">Save Event</span>
+    </button>
+  </div>
+</div>
+
+<!-- Editor Layout -->
+<div class="editor-layout">
+
+  <!-- LEFT PANEL: Details -->
+  <div class="panel" id="left-panel">
+
+    <div class="panel-section">
+      <div class="panel-section-title">Event Details</div>
+
+      <label class="field-label">Title *</label>
+      <input class="field-input" id="f-title" type="text" placeholder="Event title..." oninput="syncPreview()">
+
+      <label class="field-label">Category</label>
+      <select class="field-input" id="f-category" onchange="syncPreview()">
+        <option>Open Mic</option>
+        <option>Showcase</option>
+        <option>Workshop</option>
+        <option>Electronic</option>
+        <option>Acoustic</option>
+        <option>Gala</option>
+        <option>Festival</option>
+        <option>Exhibition</option>
+        <option>Other</option>
+      </select>
+
+      <label class="field-label">Date & Time *</label>
+      <input class="field-input" id="f-datetime" type="datetime-local" onchange="syncPreview()">
+
+      <label class="field-label">Venue *</label>
+      <input class="field-input" id="f-venue" type="text" placeholder="Venue name..." oninput="syncPreview()">
+
+      <div class="field-row">
+        <div>
+          <label class="field-label">City</label>
+          <input class="field-input" id="f-city" type="text" placeholder="Jeddah" oninput="syncPreview()">
+        </div>
+        <div>
+          <label class="field-label">Country</label>
+          <input class="field-input" id="f-country" type="text" placeholder="Saudi Arabia">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label class="field-label">Price (SAR)</label>
+          <input class="field-input" id="f-price" type="number" placeholder="0 = Free" min="0" value="0" oninput="syncPreview()">
+        </div>
+        <div>
+          <label class="field-label">Capacity</label>
+          <input class="field-input" id="f-capacity" type="number" placeholder="100" min="1">
+        </div>
+      </div>
+
+      <label class="field-label">Status</label>
+      <select class="field-input" id="f-status">
+        <option value="active">Active</option>
+        <option value="draft">Draft</option>
+      </select>
+
+      <label class="field-label">Description</label>
+      <textarea class="field-input" id="f-description" placeholder="Describe the event..." oninput="syncPreview()"></textarea>
+
+      <input type="hidden" id="f-event-id">
+    </div>
+
+  </div>
+
+  <!-- MIDDLE: Live Preview Canvas -->
+  <div class="canvas-wrap" id="canvas-wrap">
+
+    <div class="canvas-label">TICKET PREVIEW</div>
+
+    <!-- Ticket card preview -->
+    <div class="ticket-preview" id="ticket-preview">
+      <div class="ticket-banner" id="ticket-banner">
+        <div class="ticket-banner-bg" id="ticket-banner-bg"></div>
+        <div class="ticket-banner-gradient"></div>
+        <div class="ticket-banner-placeholder" id="ticket-banner-placeholder">JAAM</div>
+      </div>
+      <div class="ticket-body">
+        <div class="ticket-info">
+          <div class="ticket-category" id="tp-category" style="color: var(--electric);">OPEN MIC</div>
+          <div class="ticket-title" id="tp-title" style="font-family:'Bebas Neue',sans-serif;font-size:28px;color:#fff;">Event Title</div>
+          <div class="ticket-meta-row">
+            <div class="ticket-meta-item">📅 <span id="tp-date">Date & Time</span></div>
+            <div class="ticket-meta-item">📍 <span id="tp-venue">Venue</span></div>
+            <div class="ticket-meta-item">🎟 <span id="tp-price">Free</span></div>
+          </div>
+          <div class="ticket-code-area" style="color:var(--electric);">JAAM-XXXXXXXX</div>
+          <div class="ticket-status-badge" style="color:var(--success);border-color:rgba(0,229,122,0.3);">
+            <span style="width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;"></span>
+            CONFIRMED
+          </div>
+        </div>
+        <div class="ticket-stub">
+          <div class="ticket-stub-qr">
+            <!-- Placeholder QR grid -->
+            <svg viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg" fill="#000">
+              <rect x="0" y="0" width="7" height="7"/><rect x="1" y="1" width="5" height="5" fill="white"/>
+              <rect x="2" y="2" width="3" height="3"/>
+              <rect x="9" y="0" width="2" height="1"/><rect x="12" y="0" width="1" height="2"/>
+              <rect x="14" y="0" width="7" height="7"/><rect x="15" y="1" width="5" height="5" fill="white"/>
+              <rect x="16" y="2" width="3" height="3"/>
+              <rect x="0" y="9" width="1" height="2"/><rect x="2" y="9" width="3" height="1"/>
+              <rect x="9" y="9" width="2" height="2"/><rect x="12" y="9" width="1" height="1"/>
+              <rect x="14" y="9" width="2" height="3"/><rect x="18" y="9" width="3" height="2"/>
+              <rect x="0" y="14" width="7" height="7"/><rect x="1" y="15" width="5" height="5" fill="white"/>
+              <rect x="2" y="16" width="3" height="3"/>
+              <rect x="9" y="14" width="3" height="1"/><rect x="13" y="14" width="2" height="2"/>
+              <rect x="16" y="14" width="1" height="3"/><rect x="18" y="15" width="3" height="2"/>
+              <rect x="10" y="17" width="2" height="2"/><rect x="14" y="17" width="3" height="1"/>
+              <rect x="19" y="19" width="2" height="2"/>
+            </svg>
+          </div>
+          <div class="ticket-stub-label">1 TICKET</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="canvas-label">EVENT PAGE PREVIEW</div>
+
+    <!-- Event page preview -->
+    <div class="page-preview" id="page-preview">
+      <div class="page-preview-hero">
+        <div class="page-preview-hero-bg" id="pp-hero-bg"></div>
+        <div class="page-preview-hero-gradient"></div>
+        <div class="page-preview-hero-content">
+          <div class="ticket-category" id="pp-category" style="color:var(--electric);font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:0.2em;text-transform:uppercase;margin-bottom:4px;">OPEN MIC</div>
+          <div id="pp-title" style="font-family:'Bebas Neue',sans-serif;font-size:32px;color:#fff;line-height:1;">Event Title</div>
+        </div>
+      </div>
+      <div class="page-preview-body">
+        <div class="page-preview-details" id="pp-details">
+          <div>📅 Date & Time</div>
+          <div>📍 Venue</div>
+          <div>🎟 Free</div>
+        </div>
+        <div class="page-preview-desc" id="pp-desc" style="margin-top:12px;">Event description will appear here.</div>
+        <button class="page-preview-buy-btn" id="pp-buy-btn">GET TICKETS — FREE</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL: Design -->
+  <div class="panel">
+
+    <!-- Image -->
+    <div class="panel-section">
+      <div class="panel-section-title">Cover Image</div>
+
+      <div class="img-drop-zone" id="img-drop-zone" onclick="document.getElementById('img-file-input').click()">
+        <div class="img-drop-zone-preview" id="img-drop-preview"></div>
+        <div class="img-drop-zone-label" id="img-drop-label">📷 Click or drag to upload</div>
+        <div class="img-drop-zone-hint">JPG · PNG · WEBP · max 5MB</div>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <input class="field-input" id="f-image-url" type="text" placeholder="Or paste image URL..." style="margin-bottom:0;font-size:11px;" oninput="onUrlInput()">
+        <button class="topbar-btn" onclick="applyUrl()" style="padding:6px 10px;white-space:nowrap;font-size:9px;">USE</button>
+      </div>
+      <button class="topbar-btn" style="width:100%;justify-content:center;margin-bottom:10px;" onclick="clearImage()">✕ Remove Image</button>
+      <input type="file" id="img-file-input" accept="image/*" style="display:none">
+
+      <div class="img-controls" id="img-controls" style="display:none;">
+        <div class="img-control-row">
+          <span class="img-control-lbl">Zoom</span>
+          <input class="slider" id="img-zoom" type="range" min="100" max="300" value="150" oninput="updateImgTransform()">
+          <span class="slider-val" id="img-zoom-val">150%</span>
+        </div>
+        <div class="img-control-row">
+          <span class="img-control-lbl">X Pos</span>
+          <input class="slider" id="img-x" type="range" min="0" max="100" value="50" oninput="updateImgTransform()">
+          <span class="slider-val" id="img-x-val">50%</span>
+        </div>
+        <div class="img-control-row">
+          <span class="img-control-lbl">Y Pos</span>
+          <input class="slider" id="img-y" type="range" min="0" max="100" value="50" oninput="updateImgTransform()">
+          <span class="slider-val" id="img-y-val">50%</span>
+        </div>
+        <div class="img-control-row">
+          <span class="img-control-lbl">Dim</span>
+          <input class="slider" id="img-dim" type="range" min="0" max="90" value="40" oninput="updateImgTransform()">
+          <span class="slider-val" id="img-dim-val">40%</span>
+        </div>
+        <button class="topbar-btn" onclick="resetImgTransform()" style="font-size:9px;padding:5px 10px;">↺ Reset position</button>
+      </div>
+    </div>
+
+    <!-- Typography -->
+    <div class="panel-section">
+      <div class="panel-section-title">Typography</div>
+
+      <div class="font-grid" id="font-grid"></div>
+
+      <div class="size-row">
+        <span class="size-lbl">Title size</span>
+        <input class="slider" id="title-size" type="range" min="18" max="52" value="28" oninput="updateTitleSize()">
+        <span class="slider-val" id="title-size-val">28px</span>
+      </div>
+    </div>
+
+    <!-- Colors -->
+    <div class="panel-section">
+      <div class="panel-section-title">Accent Color</div>
+      <div class="color-row" id="color-row"></div>
+
+      <div class="panel-section-title" style="margin-top:8px;">Top Bar</div>
+      <div class="color-row" id="bar-color-row"></div>
+    </div>
+
+    <!-- Style presets -->
+    <div class="panel-section">
+      <div class="panel-section-title">Quick Presets</div>
+      <div class="preset-grid" id="preset-grid"></div>
+    </div>
+
+  </div>
+
+</div><!-- /editor-layout -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════
+var sbClient = null;
+var currentEventId = null;
+var currentImageUrl = '';
+
+var FONTS = [
+  { name: 'Bebas',    family: "'Bebas Neue', sans-serif",       sample: 'BEBAS' },
+  { name: 'Anton',    family: "'Anton', sans-serif",            sample: 'ANTON' },
+  { name: 'Oswald',   family: "'Oswald', sans-serif",           sample: 'OSWALD' },
+  { name: 'Playfair', family: "'Playfair Display', serif",      sample: 'Playfair' },
+  { name: 'Montserrat',family:"'Montserrat', sans-serif",       sample: 'MONTSERRAT' },
+  { name: 'Raleway',  family: "'Raleway', sans-serif",          sample: 'RALEWAY' },
+];
+
+var ACCENT_COLORS = [
+  '#FF7A2F','#FF2200','#FFD166','#00e57a',
+  '#00b4d8','#a855f7','#f43f5e','#ffffff'
+];
+var BAR_COLORS = [
+  { c1:'#FF2200', c2:'#FF7A2F' },
+  { c1:'#7c3aed', c2:'#a855f7' },
+  { c1:'#0ea5e9', c2:'#38bdf8' },
+  { c1:'#059669', c2:'#34d399' },
+  { c1:'#d97706', c2:'#fbbf24' },
+  { c1:'#ffffff', c2:'#888899' },
+];
+
+var PRESETS = [
+  { name: 'Dark Fire',   bg:'#0a0a0a', accent:'#FF7A2F', bar1:'#FF2200', bar2:'#FF7A2F', font:0, titleSize:28 },
+  { name: 'Purple Haze', bg:'#0d0a14', accent:'#a855f7', bar1:'#7c3aed', bar2:'#a855f7', font:3, titleSize:32 },
+  { name: 'Ocean',       bg:'#050d14', accent:'#00b4d8', bar1:'#0ea5e9', bar2:'#38bdf8', font:2, titleSize:30 },
+  { name: 'Gold Rush',   bg:'#0f0d06', accent:'#FFD166', bar1:'#d97706', bar2:'#fbbf24', font:4, titleSize:30 },
+];
+
+// Design state
+var state = {
+  fontIndex:    0,
+  accentColor:  '#FF7A2F',
+  barColor:     { c1:'#FF2200', c2:'#FF7A2F' },
+  titleSize:    28,
+  imgZoom:      150,
+  imgX:         50,
+  imgY:         50,
+  imgDim:       40,
+};
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+window.addEventListener('load', function() {
+  try {
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    sbClient.auth.getSession().then(function(res) {
+      if (!res.data || !res.data.session) { window.location.href = 'jaam-login.html'; return; }
+      var email = res.data.session.user.email;
+      if (!ADMIN_EMAILS.includes(email)) { window.location.href = 'jaam-profile.html'; return; }
+      init();
+    });
+  } catch(e) { init(); }
+});
+
+function init() {
+  buildFontGrid();
+  buildColorRow();
+  buildBarColorRow();
+  buildPresets();
+  setupImageHandlers();
+  loadFromUrl();
+  setTimeout(function() {
+    document.getElementById('loading-overlay').classList.add('hidden');
+  }, 600);
+}
+
+function loadFromUrl() {
+  var params = new URLSearchParams(window.location.search);
+  var id = params.get('event_id');
+  if (id && sbClient) {
+    sbClient.from('events').select('*').eq('id', id).single().then(function(res) {
+      if (res.data) populateForm(res.data);
+    });
+  }
+}
+
+function populateForm(e) {
+  currentEventId = e.id;
+  document.getElementById('f-event-id').value   = e.id;
+  document.getElementById('f-title').value       = e.title || '';
+  document.getElementById('f-category').value    = e.category || 'Open Mic';
+  document.getElementById('f-venue').value       = e.venue || '';
+  document.getElementById('f-description').value = e.description || '';
+  document.getElementById('f-price').value       = e.price || 0;
+  document.getElementById('f-capacity').value    = e.capacity || '';
+  document.getElementById('f-status').value      = e.status || 'active';
+
+  var loc = (e.location || '').split(',');
+  document.getElementById('f-city').value    = (loc[0] || '').trim();
+  document.getElementById('f-country').value = (loc[1] || '').trim();
+
+  if (e.event_date) {
+    var d = new Date(e.event_date);
+    var pad = function(n) { return String(n).padStart(2,'0'); };
+    document.getElementById('f-datetime').value =
+      d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) +
+      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  // Load design state from image_url fragment
+  if (e.image_url) {
+    var raw = e.image_url;
+    var posMatch = raw.match(/#pos=([\d.]+),([\d.]+),([\d.]+)/);
+    var styleMatch = raw.match(/#style=([^#]*)/);
+    var cleanUrl = raw.split('#')[0];
+    currentImageUrl = cleanUrl;
+    document.getElementById('f-image-url').value = cleanUrl;
+
+    if (posMatch) {
+      state.imgX    = parseFloat(posMatch[1]);
+      state.imgY    = parseFloat(posMatch[2]);
+      state.imgZoom = parseFloat(posMatch[3]);
+    }
+    if (styleMatch) {
+      try {
+        var s = JSON.parse(decodeURIComponent(styleMatch[1]));
+        if (s.fontIndex   !== undefined) state.fontIndex   = s.fontIndex;
+        if (s.accentColor !== undefined) state.accentColor = s.accentColor;
+        if (s.barColor    !== undefined) state.barColor    = s.barColor;
+        if (s.titleSize   !== undefined) state.titleSize   = s.titleSize;
+        if (s.imgDim      !== undefined) state.imgDim      = s.imgDim;
+      } catch(e){}
+    }
+
+    setImagePreview(cleanUrl);
+  }
+
+  applyState();
+  syncPreview();
+  document.getElementById('topbar-title').textContent = e.title || 'Untitled Event';
+}
+
+// ═══════════════════════════════════════════════════
+// BUILD UI
+// ═══════════════════════════════════════════════════
+function buildFontGrid() {
+  var grid = document.getElementById('font-grid');
+  grid.innerHTML = FONTS.map(function(f, i) {
+    return '<div class="font-card' + (i===0?' active':'') + '" onclick="setFont(' + i + ')" data-fi="' + i + '">' +
+      '<div class="font-card-name">' + f.name + '</div>' +
+      '<div class="font-card-sample" style="font-family:' + f.family + '">' + f.sample + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function buildColorRow() {
+  var row = document.getElementById('color-row');
+  row.innerHTML = ACCENT_COLORS.map(function(c) {
+    return '<div class="color-swatch' + (c===state.accentColor?' active':'') + '" style="background:' + c + '" onclick="setAccent(\'' + c + '\')" data-c="' + c + '"></div>';
+  }).join('') +
+  '<div class="color-picker-custom" title="Custom color">' +
+    '<span class="color-picker-custom-icon">+</span>' +
+    '<input type="color" value="' + state.accentColor + '" oninput="setAccent(this.value)">' +
+  '</div>';
+}
+
+function buildBarColorRow() {
+  var row = document.getElementById('bar-color-row');
+  row.innerHTML = BAR_COLORS.map(function(bc, i) {
+    return '<div class="color-swatch" style="background:linear-gradient(135deg,' + bc.c1 + ',' + bc.c2 + ')" ' +
+      'onclick="setBarColor(' + i + ')" data-bci="' + i + '" title="' + bc.c1 + '"></div>';
+  }).join('');
+}
+
+function buildPresets() {
+  var grid = document.getElementById('preset-grid');
+  grid.innerHTML = PRESETS.map(function(p, i) {
+    return '<div class="preset-card" onclick="applyPreset(' + i + ')" style="background:' + p.bg + '">' +
+      '<div class="preset-card-bg" style="background:linear-gradient(135deg,' + p.bar1 + '33,' + p.bar2 + '22);"></div>' +
+      '<div class="preset-card-label" style="font-family:' + FONTS[p.font].family + ';color:' + p.accent + '">' + p.name + '</div>' +
+    '</div>';
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════
+// STATE SETTERS
+// ═══════════════════════════════════════════════════
+function setFont(i) {
+  state.fontIndex = i;
+  document.querySelectorAll('.font-card').forEach(function(el) {
+    el.classList.toggle('active', parseInt(el.dataset.fi) === i);
+  });
+  applyState();
+}
+
+function setAccent(c) {
+  state.accentColor = c;
+  document.querySelectorAll('#color-row .color-swatch').forEach(function(el) {
+    el.classList.toggle('active', el.dataset.c === c);
+  });
+  applyState();
+}
+
+function setBarColor(i) {
+  state.barColor = BAR_COLORS[i];
+  document.querySelectorAll('#bar-color-row .color-swatch').forEach(function(el, idx) {
+    el.classList.toggle('active', idx === i);
+  });
+  applyState();
+}
+
+function updateTitleSize() {
+  state.titleSize = parseInt(document.getElementById('title-size').value);
+  document.getElementById('title-size-val').textContent = state.titleSize + 'px';
+  applyState();
+}
+
+function applyPreset(i) {
+  var p = PRESETS[i];
+  state.fontIndex   = p.font;
+  state.accentColor = p.accent;
+  state.barColor    = { c1: p.bar1, c2: p.bar2 };
+  state.titleSize   = p.titleSize;
+
+  document.getElementById('title-size').value = p.titleSize;
+  document.getElementById('title-size-val').textContent = p.titleSize + 'px';
+
+  // Rebuild UI pickers
+  buildFontGrid();
+  buildColorRow();
+  buildBarColorRow();
+  applyState();
+}
+
+function applyState() {
+  var font   = FONTS[state.fontIndex].family;
+  var accent = state.accentColor;
+
+  // Ticket preview
+  document.getElementById('tp-title').style.fontFamily  = font;
+  document.getElementById('tp-title').style.fontSize    = state.titleSize + 'px';
+  document.getElementById('tp-category').style.color    = accent;
+  document.getElementById('ticket-preview').style.setProperty('--tp-accent1', state.barColor.c1);
+  document.getElementById('ticket-preview').style.setProperty('--tp-accent2', state.barColor.c2);
+  document.querySelector('.ticket-preview::before');  // CSS var handles it
+
+  // Event page preview
+  document.getElementById('pp-title').style.fontFamily = font;
+  document.getElementById('pp-title').style.fontSize   = (state.titleSize + 4) + 'px';
+  document.getElementById('pp-category').style.color   = accent;
+  document.getElementById('pp-buy-btn').style.background = accent;
+  document.getElementById('pp-buy-btn').style.color = isLight(accent) ? '#000' : '#fff';
+
+  // Top accent bar
+  document.getElementById('ticket-preview').style.background = '';
+  var ticketEl = document.getElementById('ticket-preview');
+  ticketEl.style.setProperty('--tp-accent1', state.barColor.c1);
+  ticketEl.style.setProperty('--tp-accent2', state.barColor.c2);
+}
+
+function isLight(hex) {
+  var r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return (r*299 + g*587 + b*114) / 1000 > 140;
+}
+
+// ═══════════════════════════════════════════════════
+// IMAGE HANDLING
+// ═══════════════════════════════════════════════════
+function setupImageHandlers() {
+  var fileInput = document.getElementById('img-file-input');
+  fileInput.addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 5*1024*1024) { toast('Image must be under 5MB', 'error'); return; }
+    uploadImage(file);
+  });
+
+  var dropZone = document.getElementById('img-drop-zone');
+  dropZone.addEventListener('dragover', function(e) { e.preventDefault(); dropZone.style.borderColor = 'var(--electric)'; });
+  dropZone.addEventListener('dragleave', function()  { dropZone.style.borderColor = ''; });
+  dropZone.addEventListener('drop', function(e) {
+    e.preventDefault();
+    dropZone.style.borderColor = '';
+    var file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) uploadImage(file);
+  });
+}
+
+function uploadImage(file) {
+  var label = document.getElementById('img-drop-label');
+  label.textContent = '⏳ Uploading...';
+
+  if (sbClient) {
+    var ext  = file.name.split('.').pop();
+    var path = 'events/' + Date.now() + '.' + ext;
+    sbClient.storage.from('event-images').upload(path, file, { upsert: true }).then(function(res) {
+      if (res.error) {
+        // Fallback to local preview
+        var reader = new FileReader();
+        reader.onload = function(ev) { setImagePreview(ev.target.result); label.textContent = '📷 Click or drag to upload'; };
+        reader.readAsDataURL(file);
+      } else {
+        var urlRes = sbClient.storage.from('event-images').getPublicUrl(path);
+        var publicUrl = urlRes.data.publicUrl;
+        currentImageUrl = publicUrl;
+        document.getElementById('f-image-url').value = publicUrl;
+        setImagePreview(publicUrl);
+        label.textContent = '📷 Click or drag to upload';
+        toast('Image uploaded', 'success');
+      }
+    });
+  } else {
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      setImagePreview(ev.target.result);
+      currentImageUrl = ev.target.result;
+      label.textContent = '📷 Click or drag to upload';
+    };
+    reader.readAsDataURL(file);
+  }
+}
+
+function setImagePreview(url) {
+  currentImageUrl = url;
+  // Drop zone
+  var dz = document.getElementById('img-drop-zone');
+  document.getElementById('img-drop-preview').style.backgroundImage = 'url(' + url + ')';
+  dz.classList.add('has-img');
+  document.getElementById('img-drop-label').textContent = '📷 Change image';
+  // Show controls
+  document.getElementById('img-controls').style.display = 'flex';
+  // Sync sliders to state
+  document.getElementById('img-zoom').value = state.imgZoom;
+  document.getElementById('img-x').value    = state.imgX;
+  document.getElementById('img-y').value    = state.imgY;
+  document.getElementById('img-dim').value  = state.imgDim;
+  updateImgTransform();
+}
+
+function updateImgTransform() {
+  state.imgZoom = parseInt(document.getElementById('img-zoom').value);
+  state.imgX    = parseInt(document.getElementById('img-x').value);
+  state.imgY    = parseInt(document.getElementById('img-y').value);
+  state.imgDim  = parseInt(document.getElementById('img-dim').value);
+
+  document.getElementById('img-zoom-val').textContent = state.imgZoom + '%';
+  document.getElementById('img-x-val').textContent    = state.imgX + '%';
+  document.getElementById('img-y-val').textContent    = state.imgY + '%';
+  document.getElementById('img-dim-val').textContent  = state.imgDim + '%';
+
+  if (!currentImageUrl) return;
+
+  var bgSize = state.imgZoom + '%';
+  var bgPos  = state.imgX + '% ' + state.imgY + '%';
+  var dimVal = state.imgDim / 100;
+
+  // Ticket banner
+  var tb = document.getElementById('ticket-banner-bg');
+  tb.style.backgroundImage    = 'url(' + currentImageUrl + ')';
+  tb.style.backgroundSize     = bgSize;
+  tb.style.backgroundPosition = bgPos;
+  tb.style.opacity            = (1 - dimVal) * 0.85 + 0.15;
+  document.getElementById('ticket-banner-placeholder').style.display = 'none';
+
+  // Page preview hero
+  var pp = document.getElementById('pp-hero-bg');
+  pp.style.backgroundImage    = 'url(' + currentImageUrl + ')';
+  pp.style.backgroundSize     = bgSize;
+  pp.style.backgroundPosition = bgPos;
+}
+
+function resetImgTransform() {
+  state.imgZoom = 150; state.imgX = 50; state.imgY = 50; state.imgDim = 40;
+  document.getElementById('img-zoom').value = 150;
+  document.getElementById('img-x').value    = 50;
+  document.getElementById('img-y').value    = 50;
+  document.getElementById('img-dim').value  = 40;
+  updateImgTransform();
+}
+
+function clearImage() {
+  currentImageUrl = '';
+  document.getElementById('f-image-url').value = '';
+  document.getElementById('img-drop-preview').style.backgroundImage = '';
+  document.getElementById('img-drop-zone').classList.remove('has-img');
+  document.getElementById('img-drop-label').textContent = '📷 Click or drag to upload';
+  document.getElementById('img-controls').style.display = 'none';
+  document.getElementById('ticket-banner-bg').style.backgroundImage = '';
+  document.getElementById('ticket-banner-placeholder').style.display = '';
+  document.getElementById('pp-hero-bg').style.backgroundImage = '';
+}
+
+function onUrlInput() {
+  var url = document.getElementById('f-image-url').value.trim();
+  if (!url) clearImage();
+}
+
+function applyUrl() {
+  var url = document.getElementById('f-image-url').value.trim();
+  if (url) { currentImageUrl = url; setImagePreview(url); }
+}
+
+// ═══════════════════════════════════════════════════
+// SYNC PREVIEW
+// ═══════════════════════════════════════════════════
+function syncPreview() {
+  var title    = document.getElementById('f-title').value || 'Event Title';
+  var category = document.getElementById('f-category').value || 'Category';
+  var venue    = document.getElementById('f-venue').value || 'Venue';
+  var city     = document.getElementById('f-city').value || '';
+  var price    = parseFloat(document.getElementById('f-price').value) || 0;
+  var desc     = document.getElementById('f-description').value || 'Event description will appear here.';
+
+  var priceStr = price === 0 ? 'Free' : 'SAR ' + price;
+  var location = [venue, city].filter(Boolean).join(' · ');
+
+  var dateStr = 'Date & Time';
+  var rawDt   = document.getElementById('f-datetime').value;
+  if (rawDt) {
+    var d = new Date(rawDt);
+    dateStr = d.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' }) +
+              ' · ' + d.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit' });
+  }
+
+  // Ticket
+  document.getElementById('tp-title').textContent    = title;
+  document.getElementById('tp-category').textContent = category;
+  document.getElementById('tp-date').textContent     = dateStr;
+  document.getElementById('tp-venue').textContent    = location;
+  document.getElementById('tp-price').textContent    = priceStr;
+
+  // Page
+  document.getElementById('pp-title').textContent    = title;
+  document.getElementById('pp-category').textContent = category;
+  document.getElementById('pp-desc').textContent     = desc;
+  document.getElementById('pp-details').innerHTML    =
+    '<div>📅 ' + dateStr + '</div>' +
+    '<div>📍 ' + location + '</div>' +
+    '<div>🎟 ' + priceStr + '</div>';
+  document.getElementById('pp-buy-btn').textContent  = price === 0 ? 'GET FREE TICKET' : 'BUY TICKET — SAR ' + price;
+
+  // Topbar
+  document.getElementById('topbar-title').textContent = title;
+}
+
+// ═══════════════════════════════════════════════════
+// SAVE
+// ═══════════════════════════════════════════════════
+function saveEvent() {
+  var title    = document.getElementById('f-title').value.trim();
+  var venue    = document.getElementById('f-venue').value.trim();
+  var datetime = document.getElementById('f-datetime').value;
+  var capacity = parseInt(document.getElementById('f-capacity').value);
+
+  if (!title)    { toast('Event title is required', 'error'); return; }
+  if (!venue)    { toast('Venue is required', 'error'); return; }
+  if (!datetime) { toast('Date & time is required', 'error'); return; }
+  if (!capacity) { toast('Capacity is required', 'error'); return; }
+
+  var city    = document.getElementById('f-city').value.trim();
+  var country = document.getElementById('f-country').value.trim();
+
+  var btn = document.getElementById('save-btn');
+  btn.classList.add('loading');
+  document.getElementById('save-btn-text').textContent = 'Saving...';
+
+  // Encode design state + image position into image_url
+  var imageUrl = null;
+  if (currentImageUrl) {
+    var styleData = encodeURIComponent(JSON.stringify({
+      fontIndex:   state.fontIndex,
+      accentColor: state.accentColor,
+      barColor:    state.barColor,
+      titleSize:   state.titleSize,
+      imgDim:      state.imgDim,
+    }));
+    imageUrl = currentImageUrl.split('#')[0] +
+      '#pos=' + state.imgX + ',' + state.imgY + ',' + state.imgZoom +
+      '#style=' + styleData;
+  }
+
+  var obj = {
+    title:       title,
+    category:    document.getElementById('f-category').value,
+    venue:       venue,
+    location:    [city, country].filter(Boolean).join(', '),
+    event_date:  new Date(datetime).toISOString(),
+    price:       parseFloat(document.getElementById('f-price').value) || 0,
+    capacity:    capacity,
+    status:      document.getElementById('f-status').value,
+    description: document.getElementById('f-description').value.trim(),
+    image_url:   imageUrl,
+  };
+
+  if (!sbClient) {
+    toast('No database connection — changes not saved', 'error');
+    btn.classList.remove('loading');
+    document.getElementById('save-btn-text').textContent = 'Save Event';
+    return;
+  }
+
+  var existingId = currentEventId || document.getElementById('f-event-id').value;
+  var query = existingId
+    ? sbClient.from('events').update(obj).eq('id', existingId).select()
+    : sbClient.from('events').insert(obj).select();
+
+  query.then(function(res) {
+    btn.classList.remove('loading');
+    document.getElementById('save-btn-text').textContent = 'Save Event';
+    if (res.error) { toast('Error: ' + res.error.message, 'error'); return; }
+    var saved = res.data && res.data[0];
+    if (saved && !existingId) {
+      currentEventId = saved.id;
+      document.getElementById('f-event-id').value = saved.id;
+      // Update URL without reload
+      history.replaceState({}, '', '?event_id=' + saved.id);
+    }
+    toast('Event saved!', 'success');
+  }).catch(function(e) {
+    btn.classList.remove('loading');
+    document.getElementById('save-btn-text').textContent = 'Save Event';
+    toast('Error: ' + e.message, 'error');
+  });
+}
+
+function resetForm() {
+  if (!confirm('Reset all fields?')) return;
+  currentEventId   = null;
+  currentImageUrl  = '';
+  state = { fontIndex:0, accentColor:'#FF7A2F', barColor:{c1:'#FF2200',c2:'#FF7A2F'}, titleSize:28, imgZoom:150, imgX:50, imgY:50, imgDim:40 };
+  ['f-title','f-venue','f-city','f-country','f-description','f-event-id'].forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('f-price').value    = '0';
+  document.getElementById('f-capacity').value = '';
+  document.getElementById('f-status').value   = 'active';
+  document.getElementById('f-datetime').value = '';
+  clearImage();
+  buildFontGrid(); buildColorRow(); buildBarColorRow();
+  applyState(); syncPreview();
+}
+
+// ═══════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════
+var toastTimer;
+function toast(msg, type) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className   = 'toast ' + (type||'') + ' show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { el.classList.remove('show'); }, 3000);
+}
+
+// Init preview on load
+window.addEventListener('DOMContentLoaded', function() {
+  syncPreview();
+  applyState();
+});
+</script>
+</body>
+</html>

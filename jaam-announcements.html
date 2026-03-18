@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Announcements</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--black:#0a0a0a;--deep:#0f0f13;--surface:#141418;--panel:#1a1a20;--electric:#FF7A2F;--red:#FF2200;--white:#ffffff;--muted:#b8b8cc;--border:rgba(240,240,240,0.15);--success:#00e57a;--warning:#ffd166;--danger:#ff4455;}
+html,body{min-height:100%;}
+body{background:var(--black);color:var(--white);font-family:'Barlow',sans-serif;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.1) 2px,rgba(0,0,0,0.1) 4px);pointer-events:none;z-index:999;}
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 48px;background:rgba(10,10,10,0.97);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+nav::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--red),var(--electric),var(--red));}
+.nav-logo{text-decoration:none;display:flex;align-items:center;}
+.nav-logo span{font-size:13px;font-family:'Share Tech Mono',monospace;color:var(--electric);letter-spacing:0.2em;margin-left:12px;}
+.nav-right{display:flex;align-items:center;gap:16px;}
+.nav-link{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);text-decoration:none;padding:8px 14px;border:1px solid transparent;transition:all 0.2s;}
+.nav-link:hover,.nav-link.active{color:var(--electric);border-color:rgba(255,122,47,0.3);}
+.nav-user{font-family:'Share Tech Mono',monospace;font-size:13px;letter-spacing:0.1em;color:var(--muted);}
+.nav-user span{color:var(--electric);}
+.logout-btn{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);background:none;border:1px solid var(--border);padding:8px 16px;cursor:pointer;transition:all 0.2s;}
+.logout-btn:hover{border-color:var(--red);color:var(--red);}
+.loading-screen{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 72px);flex-direction:column;gap:16px;}
+.big-spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--electric);border-radius:50%;animation:spin 0.8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-screen p{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.15em;color:var(--muted);text-transform:uppercase;}
+.main{display:none;}.main.show{display:block;}
+
+.page-header{padding:32px 48px 24px;border-bottom:1px solid var(--border);background:var(--deep);}
+.page-eyebrow{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:var(--electric);margin-bottom:8px;}
+.page-title{font-family:'Bebas Neue',sans-serif;font-size:48px;letter-spacing:0.04em;line-height:1;}
+.page-sub{font-size:14px;color:var(--muted);margin-top:6px;}
+
+.content-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:0;min-height:calc(100vh - 200px);}
+
+/* COMPOSE PANEL */
+.compose-panel{padding:32px 40px;border-right:1px solid var(--border);}
+.section-label{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--electric);margin-bottom:20px;}
+
+.field-group{margin-bottom:20px;}
+.field-label{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;}
+.field-input{width:100%;background:var(--deep);border:1px solid var(--border);color:var(--white);font-family:'Barlow',sans-serif;font-size:15px;padding:12px 16px;outline:none;transition:border-color 0.2s;resize:none;}
+.field-input:focus{border-color:rgba(255,122,47,0.5);}
+.field-input::placeholder{color:var(--muted);}
+select.field-input{cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:13px;letter-spacing:0.06em;}
+select.field-input option{background:#111;}
+
+/* Audience chips */
+.audience-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.aud-chip{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;padding:8px 16px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all 0.2s;}
+.aud-chip:hover{border-color:rgba(255,122,47,0.4);color:var(--electric);}
+.aud-chip.selected{border-color:var(--electric);color:var(--electric);background:rgba(255,122,47,0.08);}
+
+/* Recipient count */
+.recipient-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(255,122,47,0.04);border:1px solid rgba(255,122,47,0.15);margin:16px 0;}
+.recipient-icon{font-size:18px;}
+.recipient-text{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.1em;color:var(--muted);}
+.recipient-count{font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--electric);letter-spacing:0.04em;}
+
+/* Template picker */
+.template-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+.tmpl-card{padding:14px;background:var(--surface);border:1px solid var(--border);cursor:pointer;transition:all 0.2s;}
+.tmpl-card:hover{border-color:rgba(255,122,47,0.4);}
+.tmpl-card.selected{border-color:var(--electric);background:rgba(255,122,47,0.05);}
+.tmpl-icon{font-size:20px;margin-bottom:6px;}
+.tmpl-name{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);}
+.tmpl-card.selected .tmpl-name{color:var(--electric);}
+
+/* Send button */
+.send-btn{width:100%;padding:16px;background:var(--electric);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:0.12em;border:none;cursor:pointer;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);transition:background 0.2s;margin-top:8px;}
+.send-btn:hover{background:#fff;}
+.send-btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+/* Note about email */
+.smtp-note{background:rgba(255,209,102,0.04);border:1px solid rgba(255,209,102,0.15);border-left:3px solid rgba(255,209,102,0.5);padding:14px 16px;margin-top:16px;font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.06em;color:rgba(255,255,255,0.45);line-height:1.8;}
+
+/* HISTORY PANEL */
+.history-panel{padding:32px 32px;}
+.announcement-card{background:var(--surface);border:1px solid var(--border);padding:20px;margin-bottom:12px;position:relative;cursor:pointer;transition:all 0.2s;}
+.announcement-card:hover{border-color:rgba(255,122,47,0.3);}
+.ann-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px;gap:12px;}
+.ann-subject{font-weight:600;font-size:15px;flex:1;}
+.ann-date{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);flex-shrink:0;letter-spacing:0.08em;}
+.ann-meta{display:flex;align-items:center;gap:10px;}
+.ann-badge{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;padding:3px 8px;border:1px solid;}
+.ann-badge.all{color:var(--electric);border-color:rgba(255,122,47,0.3);}
+.ann-badge.active{color:var(--success);border-color:rgba(0,229,122,0.3);}
+.ann-badge.pending{color:var(--warning);border-color:rgba(255,209,102,0.3);}
+.ann-preview{font-size:13px;color:var(--muted);line-height:1.6;margin-top:8px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.ann-stats{display:flex;gap:16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);}
+.ann-stat{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:0.1em;color:var(--muted);}
+.ann-stat span{color:var(--white);}
+
+/* Empty */
+.empty-state{text-align:center;padding:48px 20px;color:var(--muted);}
+.empty-state .big{font-family:'Bebas Neue',sans-serif;font-size:48px;color:rgba(255,255,255,0.08);margin-bottom:12px;}
+.empty-state p{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.12em;}
+
+/* Confirm modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:500;display:none;align-items:center;justify-content:center;padding:20px;}
+.modal-overlay.show{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);width:100%;max-width:480px;position:relative;animation:fadeUp 0.25s ease both;}
+.modal::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--red),var(--electric),var(--red));}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.modal-header{padding:24px 28px 16px;border-bottom:1px solid var(--border);}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:0.06em;}
+.modal-body{padding:20px 28px 24px;}
+.modal-text{font-size:14px;color:var(--muted);line-height:1.7;}
+.modal-preview{background:var(--black);border:1px solid var(--border);padding:16px;margin:16px 0;font-size:13px;color:rgba(255,255,255,0.7);line-height:1.7;max-height:160px;overflow-y:auto;}
+.modal-actions{display:flex;gap:10px;margin-top:16px;}
+.modal-btn{flex:1;padding:14px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:0.1em;border:none;cursor:pointer;transition:all 0.2s;}
+.modal-btn.send{background:var(--electric);color:#000;clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);}
+.modal-btn.send:hover{background:#fff;}
+.modal-btn.cancel{background:transparent;border:1px solid var(--border);color:var(--muted);}
+.modal-btn.cancel:hover{border-color:rgba(255,255,255,0.2);color:var(--white);}
+
+/* Toast */
+.toast{position:fixed;bottom:32px;right:32px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--electric);padding:14px 20px;font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.08em;color:var(--white);z-index:600;display:none;animation:slideIn 0.3s ease;max-width:320px;}
+.toast.show{display:block;}
+.toast.success{border-left-color:var(--success);color:var(--success);}
+.toast.error{border-left-color:var(--danger);color:var(--danger);}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+
+@media(max-width:900px){.content-grid{grid-template-columns:1fr;}.compose-panel,.history-panel{padding:24px 20px;}nav{padding:12px 16px;}.page-header{padding:24px 20px;}}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="jaam-membership.html" class="nav-logo">
+    <img src="JAM.png" alt="JAAM" style="height:40px;width:auto;display:block;mix-blend-mode:screen;">
+    <span>// ANNOUNCEMENTS</span>
+  </a>
+  <div class="nav-right">
+    <a href="jaam-dashboard.html" class="nav-link">Dashboard</a>
+    <a href="jaam-admin.html" class="nav-link">Members</a>
+    <a href="jaam-announcements.html" class="nav-link active">Announcements</a>
+    <div class="nav-user">Signed in as <span id="nav-email">...</span></div>
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+  </div>
+</nav>
+
+<div class="loading-screen" id="loading-screen">
+  <div class="big-spinner"></div>
+  <p>Loading...</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Confirm send modal -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Confirm Send</div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-text">You're about to send this announcement to <strong id="confirm-count">0</strong> member(s):</div>
+      <div class="modal-preview" id="confirm-preview"></div>
+      <div class="modal-text" style="color:rgba(255,209,102,0.7);font-size:12px;">This action cannot be undone. Once sent, all matched members will receive this email.</div>
+      <div class="modal-actions">
+        <button class="modal-btn cancel" onclick="closeConfirm()">Cancel</button>
+        <button class="modal-btn send" id="confirm-send-btn" onclick="doSend()">Send Now</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="main" id="main">
+  <div class="page-header">
+    <div class="page-eyebrow">// Admin</div>
+    <div class="page-title">Announcements</div>
+    <div class="page-sub">Compose and send messages to your members</div>
+  </div>
+
+  <div class="content-grid">
+
+    <!-- COMPOSE -->
+    <div class="compose-panel">
+      <div class="section-label">// Compose New Announcement</div>
+
+      <!-- Template picker -->
+      <div class="field-group">
+        <div class="field-label">Quick Templates</div>
+        <div class="template-grid">
+          <div class="tmpl-card selected" onclick="selectTemplate('custom',this)"><div class="tmpl-icon">✏️</div><div class="tmpl-name">Custom</div></div>
+          <div class="tmpl-card" onclick="selectTemplate('event',this)"><div class="tmpl-icon">🎵</div><div class="tmpl-name">New Event</div></div>
+          <div class="tmpl-card" onclick="selectTemplate('renewal',this)"><div class="tmpl-icon">🔄</div><div class="tmpl-name">Renewal Reminder</div></div>
+          <div class="tmpl-card" onclick="selectTemplate('welcome',this)"><div class="tmpl-icon">🎸</div><div class="tmpl-name">Welcome</div></div>
+        </div>
+      </div>
+
+      <!-- Audience -->
+      <div class="field-group">
+        <div class="field-label">Send To <span id="recipient-hint" style="color:var(--electric);font-size:10px;"></span></div>
+        <div class="audience-chips">
+          <div class="aud-chip selected" data-aud="all" onclick="selectAudience(this)">All Active Members</div>
+          <div class="aud-chip" data-aud="pending" onclick="selectAudience(this)">Pending Only</div>
+          <div class="aud-chip" data-aud="apprentice" onclick="selectAudience(this)">Apprentice</div>
+          <div class="aud-chip" data-aud="artist" onclick="selectAudience(this)">Artist</div>
+          <div class="aud-chip" data-aud="maestro" onclick="selectAudience(this)">Maestro</div>
+          <div class="aud-chip" data-aud="expiring" onclick="selectAudience(this)">Expiring (30d)</div>
+        </div>
+        <div class="recipient-bar" style="margin-top:12px;">
+          <div class="recipient-icon">📬</div>
+          <div>
+            <div class="recipient-text">Recipients</div>
+            <div class="recipient-count" id="recipient-count">—</div>
+          </div>
+          <div style="margin-left:auto;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);" id="recipient-emails-note"></div>
+        </div>
+      </div>
+
+      <!-- Subject -->
+      <div class="field-group">
+        <div class="field-label">Subject Line</div>
+        <input type="text" class="field-input" id="ann-subject" placeholder="e.g. JAAM Open Mic Night — This Friday!">
+      </div>
+
+      <!-- Message -->
+      <div class="field-group">
+        <div class="field-label">
+          Message Body
+          <span id="char-count" style="color:var(--muted);font-size:10px;">0 chars</span>
+        </div>
+        <textarea class="field-input" id="ann-body" rows="10" placeholder="Write your announcement here..." oninput="updateCharCount()"></textarea>
+      </div>
+
+      <!-- Priority -->
+      <div class="field-group">
+        <div class="field-label">Priority</div>
+        <select class="field-input" id="ann-priority">
+          <option value="normal">Normal</option>
+          <option value="high">High — mark as urgent</option>
+          <option value="low">Low — informational only</option>
+        </select>
+      </div>
+
+      <button class="send-btn" id="send-btn" onclick="openConfirm()">Preview &amp; Send →</button>
+
+      <div class="smtp-note">
+        ⚠ Email delivery requires a connected SMTP provider (e.g. Resend). Announcements are saved to history regardless. When SMTP is configured in <strong>jaam-config.js</strong>, emails will be sent automatically.
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="history-panel">
+      <div class="section-label">// Sent History</div>
+      <div id="history-list">
+        <div class="big-spinner" style="margin:40px auto;display:block;"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+var sbClient = null;
+var allMembers = [];
+var selectedAudience = 'all';
+
+window.addEventListener('load', function() {
+  try { sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }
+  catch(e) { return; }
+  sbClient.auth.getSession().then(function(res) {
+    if (!res.data || !res.data.session) { window.location.href = 'jaam-login.html'; return; }
+    var email = res.data.session.user.email.toLowerCase();
+    if (ADMIN_EMAILS.indexOf(email) === -1) { window.location.href = 'jaam-profile.html'; return; }
+    document.getElementById('nav-email').textContent = email;
+    document.getElementById('loading-screen').style.display = 'none';
+    document.getElementById('main').classList.add('show');
+    loadMembers();
+    loadHistory();
+  });
+});
+
+async function loadMembers() {
+  var res = await sbClient.from('members').select('email,status,tier,membership_expires_at');
+  if (res.data) { allMembers = res.data; updateRecipientCount(); }
+}
+
+function getRecipients() {
+  var aud = selectedAudience;
+  var now = Date.now();
+  var in30 = now + 30*24*3600*1000;
+  return allMembers.filter(function(m) {
+    var status = (m.status||'').toLowerCase();
+    var tier = (m.tier||'').toLowerCase();
+    if (aud === 'all') return status === 'approved' || status === 'active';
+    if (aud === 'pending') return status === 'pending';
+    if (aud === 'apprentice') return (status==='approved'||status==='active') && tier === 'apprentice';
+    if (aud === 'artist') return (status==='approved'||status==='active') && tier === 'artist';
+    if (aud === 'maestro') return (status==='approved'||status==='active') && tier === 'maestro';
+    if (aud === 'expiring') {
+      if (!m.membership_expires_at) return false;
+      var d = new Date(m.membership_expires_at).getTime();
+      return d > now && d <= in30;
+    }
+    return false;
+  });
+}
+
+function updateRecipientCount() {
+  var r = getRecipients();
+  document.getElementById('recipient-count').textContent = r.length;
+  document.getElementById('recipient-emails-note').textContent = r.length ? r.length + ' email' + (r.length>1?'s':'') : 'No recipients';
+}
+
+function selectAudience(chip) {
+  document.querySelectorAll('.aud-chip').forEach(function(c){c.classList.remove('selected');});
+  chip.classList.add('selected');
+  selectedAudience = chip.dataset.aud;
+  updateRecipientCount();
+}
+
+var TEMPLATES = {
+  custom: { subject: '', body: '' },
+  event: {
+    subject: 'New Event: [Event Name] — Register Now!',
+    body: 'Hey JAAM community!\n\nWe have an exciting new event coming up:\n\n🎵 [Event Name]\n📅 [Date & Time]\n📍 [Location]\n\n[Event description and details]\n\nSpots are limited — register now through the JAAM member portal:\n[Link]\n\nSee you there,\nThe JAAM Team'
+  },
+  renewal: {
+    subject: 'Your JAAM Membership is Expiring Soon',
+    body: 'Hi [Member Name],\n\nYour JAAM membership is expiring soon. Renew it to keep your access to:\n\n✓ The Member Directory\n✓ Exclusive events and tickets\n✓ The JAAM community forum\n✓ Collaboration opportunities\n\nRenew now through your member profile:\n[Link]\n\nThank you for being part of JAAM!\nThe JAAM Team'
+  },
+  welcome: {
+    subject: 'Welcome to JAAM — You\'re In The Band!',
+    body: 'Welcome to JAAM!\n\nWe\'re thrilled to have you as part of our community of artists and musicians in Jeddah.\n\nHere\'s how to get started:\n\n1. Complete your member profile\n2. Browse the Member Directory to connect with other artists\n3. Check out upcoming events\n4. Join the conversation in the Member Forum\n\nLogin to your profile here:\n[Link]\n\nRock on,\nThe JAAM Team'
+  }
+};
+
+function selectTemplate(key, card) {
+  document.querySelectorAll('.tmpl-card').forEach(function(c){c.classList.remove('selected');});
+  card.classList.add('selected');
+  var tmpl = TEMPLATES[key];
+  if (tmpl.subject) document.getElementById('ann-subject').value = tmpl.subject;
+  if (tmpl.body) document.getElementById('ann-body').value = tmpl.body;
+  updateCharCount();
+}
+
+function updateCharCount() {
+  var len = document.getElementById('ann-body').value.length;
+  document.getElementById('char-count').textContent = len + ' chars';
+}
+
+function openConfirm() {
+  var subject = document.getElementById('ann-subject').value.trim();
+  var body = document.getElementById('ann-body').value.trim();
+  if (!subject) { showToast('⚠ Please enter a subject line','error'); return; }
+  if (!body) { showToast('⚠ Please write a message body','error'); return; }
+  var recipients = getRecipients();
+  if (!recipients.length) { showToast('⚠ No recipients match the selected audience','error'); return; }
+  document.getElementById('confirm-count').textContent = recipients.length;
+  document.getElementById('confirm-preview').innerHTML = '<strong>'+esc(subject)+'</strong><br><br>'+esc(body).replace(/\n/g,'<br>');
+  document.getElementById('confirm-modal').classList.add('show');
+}
+
+function closeConfirm() {
+  document.getElementById('confirm-modal').classList.remove('show');
+}
+
+async function doSend() {
+  var subject = document.getElementById('ann-subject').value.trim();
+  var body    = document.getElementById('ann-body').value.trim();
+  var priority = document.getElementById('ann-priority').value;
+  var recipients = getRecipients();
+  var btn = document.getElementById('confirm-send-btn');
+  btn.disabled = true; btn.textContent = 'Sending...';
+
+  // Save to announcements table
+  var annRes = await sbClient.from('announcements').insert([{
+    subject:     subject,
+    body:        body,
+    audience:    selectedAudience,
+    priority:    priority,
+    sent_to:     recipients.length,
+    sent_at:     new Date().toISOString(),
+    sent_by:     document.getElementById('nav-email').textContent
+  }]);
+
+  if (annRes.error) {
+    showToast('⚠ Failed to save: ' + annRes.error.message, 'error');
+    btn.disabled = false; btn.textContent = 'Send Now';
+    return;
+  }
+
+  // NOTE: Actual email delivery happens here when SMTP is configured.
+  // The announcement is saved to the database regardless.
+  // When you set up Resend/SMTP in jaam-config.js, call your email
+  // sending function here with recipients.map(r => r.email), subject, body.
+
+  closeConfirm();
+  showToast('✓ Announcement saved to history ('+recipients.length+' recipients)', 'success');
+  document.getElementById('ann-subject').value = '';
+  document.getElementById('ann-body').value = '';
+  updateCharCount();
+  btn.disabled = false; btn.textContent = 'Send Now';
+  loadHistory();
+}
+
+async function loadHistory() {
+  var res = await sbClient.from('announcements').select('*').order('sent_at',{ascending:false}).limit(20);
+  var el = document.getElementById('history-list');
+  if (res.error || !res.data || !res.data.length) {
+    el.innerHTML = '<div class="empty-state"><div class="big">📣</div><p>No announcements sent yet</p></div>';
+    return;
+  }
+  el.innerHTML = res.data.map(function(a) {
+    var date = new Date(a.sent_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+    var audLabel = {all:'All Members',pending:'Pending',apprentice:'Apprentice',artist:'Artist',maestro:'Maestro',expiring:'Expiring'}[a.audience]||a.audience;
+    var priBadge = a.priority==='high'?'<span style="font-family:Share Tech Mono,monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;padding:2px 6px;background:rgba(255,68,85,0.1);border:1px solid rgba(255,68,85,0.3);color:var(--danger);margin-left:6px;">URGENT</span>':'';
+    return '<div class="announcement-card">'
+      +'<div class="ann-header"><div class="ann-subject">'+esc(a.subject)+priBadge+'</div><div class="ann-date">'+date+'</div></div>'
+      +'<div class="ann-meta"><span class="ann-badge all">'+esc(audLabel)+'</span></div>'
+      +'<div class="ann-preview">'+esc(a.body)+'</div>'
+      +'<div class="ann-stats"><div class="ann-stat">Sent to <span>'+a.sent_to+'</span></div><div class="ann-stat">By <span>'+esc(a.sent_by||'admin')+'</span></div></div>'
+      +'</div>';
+  }).join('');
+}
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function showToast(msg,type){ var t=document.getElementById('toast'); t.textContent=msg; t.className='toast show'+(type?' '+type:''); clearTimeout(t._t); t._t=setTimeout(function(){t.classList.remove('show');},3500); }
+function doLogout(){ if(sbClient) sbClient.auth.signOut().then(function(){window.location.href='jaam-login.html';}); else window.location.href='jaam-login.html'; }
+</script>
+</body>
+</html>

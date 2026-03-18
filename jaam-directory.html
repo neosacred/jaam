@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Member Directory</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,500;0,600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+/* ── Global mobile base ── */
+html { -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+input, select, textarea, button { font-size: 16px !important; } /* prevent iOS zoom on focus */
+@media (max-width: 600px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --black: #0a0a0a;
+  --deep: #0f0f13;
+  --surface: #141418;
+  --panel: #1a1a20;
+  --electric: #FF7A2F;
+  --red: #FF2200;
+  --orange: #FF8C00;
+  --white: #ffffff;
+  --muted: #b8b8cc;
+  --border: rgba(240,240,240,0.15);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--black);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  font-weight: 400;
+  min-height: 100vh;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+  pointer-events: none;
+  z-index: 999;
+}
+
+/* ── NAV ── */
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 48px;
+  background: rgba(10,10,10,0.97);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+nav::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+
+.nav-logo {
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+}
+
+.nav-center {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.nav-center span { color: var(--electric); }
+
+.nav-right { display: flex; align-items: center; gap: 16px; }
+
+.nav-link {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.nav-link:hover { color: var(--white); }
+.nav-link.active { color: var(--electric); }
+
+.nav-user {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.nav-user span { color: var(--electric); }
+
+.logout-btn {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.logout-btn:hover { border-color: var(--red); color: var(--red); }
+
+/* ── LOADING ── */
+.loading-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 72px);
+  flex-direction: column;
+  gap: 16px;
+}
+
+.big-spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--electric);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-screen p {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+/* ── MAIN ── */
+.main { display: none; }
+.main.show { display: block; }
+
+/* ── PAGE HEADER ── */
+.page-header {
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
+  padding: 48px 80px 40px;
+  position: relative;
+  overflow: hidden;
+}
+
+.page-header::before {
+  content: 'DIRECTORY';
+  position: absolute;
+  right: 48px; top: 50%;
+  transform: translateY(-50%);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 120px;
+  color: rgba(255,122,47,0.04);
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.page-header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 80% 50%, rgba(255,122,47,0.06) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.page-eyebrow {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 1;
+}
+
+.page-eyebrow::before { content: '//'; color: var(--red); }
+
+.page-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(48px, 6vw, 80px);
+  letter-spacing: 0.04em;
+  line-height: 1;
+  margin-bottom: 12px;
+  position: relative;
+  z-index: 1;
+}
+
+.page-subtitle {
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.7;
+  position: relative;
+  z-index: 1;
+}
+
+/* ── SEARCH + FILTERS ── */
+.search-section {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 24px 80px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 72px;
+  z-index: 50;
+}
+
+.search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 240px;
+  max-width: 440px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: 18px;
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  background: var(--black);
+  border: 1px solid var(--border);
+  border-bottom: 1px solid rgba(255,255,255,0.15);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  font-size: 15px;
+  padding: 12px 16px 12px 44px;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+  border-radius: 0;
+}
+
+.search-input:focus {
+  border-color: rgba(255,122,47,0.4);
+  border-bottom-color: var(--electric);
+  background: rgba(255,122,47,0.02);
+}
+
+.search-input::placeholder { color: rgba(255,255,255,0.25); }
+
+.filter-group { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.filter-select {
+  background: var(--black);
+  border: 1px solid var(--border);
+  color: var(--white);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  padding: 12px 16px;
+  outline: none;
+  cursor: pointer;
+  border-radius: 0;
+  transition: border-color 0.2s;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='rgba(255,122,47,0.6)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+
+.filter-select:focus { border-color: rgba(255,122,47,0.4); }
+.filter-select option { background: #111; }
+
+.results-info {
+  margin-left: auto;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.results-info span { color: var(--electric); }
+
+/* ── GRID ── */
+.directory-grid {
+  padding: 48px 80px 80px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 2px;
+  background: var(--border);
+}
+
+/* ── MEMBER CARD ── */
+.member-card {
+  background: var(--surface);
+  padding: 32px 28px;
+  position: relative;
+  transition: background 0.2s, transform 0.2s;
+  cursor: pointer;
+  overflow: hidden;
+  animation: fadeIn 0.4s ease both;
+}
+
+.member-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px; height: 0;
+  background: var(--electric);
+  transition: height 0.3s ease;
+}
+
+.member-card:hover { background: var(--panel); }
+.member-card:hover::before { height: 100%; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.card-avatar {
+  width: 64px; height: 64px;
+  clip-path: polygon(10px 0%, 100% 0%, calc(100% - 10px) 100%, 0% 100%);
+  margin-bottom: 20px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.05em;
+  color: var(--white);
+  flex-shrink: 0;
+}
+
+.card-avatar img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.card-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 26px;
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+  margin-bottom: 4px;
+  color: var(--white);
+}
+
+.card-artist {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 14px;
+  opacity: 0.8;
+}
+
+.card-discipline {
+  font-size: 14px;
+  color: rgba(255,255,255,0.6);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-discipline::before { content: '▸'; color: var(--electric); font-size: 10px; }
+
+.card-location {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-location::before { content: '⌖'; font-size: 13px; }
+
+.card-genres {
+  font-size: 13px;
+  color: rgba(255,255,255,0.45);
+  line-height: 1.5;
+  margin-bottom: 16px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.card-tier {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border: 1px solid;
+}
+
+.card-tier.apprentice { color: var(--muted); border-color: rgba(154,154,170,0.3); }
+.card-tier.artist { color: var(--electric); border-color: rgba(255,122,47,0.35); background: rgba(255,122,47,0.06); }
+.card-tier.maestro { color: var(--orange); border-color: rgba(255,102,0,0.35); background: rgba(255,102,0,0.06); }
+
+.card-joined {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+/* Gradient avatar colors by name */
+.av-0 { background: linear-gradient(135deg, #FF7A2F, #FF2200); }
+.av-1 { background: linear-gradient(135deg, #FF8C00, #FF7A2F); }
+.av-2 { background: linear-gradient(135deg, #FF2200, #990000); }
+.av-3 { background: linear-gradient(135deg, #FF7A2F, #FF8C00); }
+.av-4 { background: linear-gradient(135deg, #992200, #FF7A2F); }
+
+/* ── EMPTY STATE ── */
+.empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 100px 20px;
+  background: var(--surface);
+}
+
+.empty-icon {
+  font-size: 60px;
+  margin-bottom: 20px;
+  opacity: 0.4;
+}
+
+.empty-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 36px;
+  letter-spacing: 0.06em;
+  color: rgba(255,255,255,0.2);
+  margin-bottom: 10px;
+}
+
+.empty-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+/* ── MEMBER DETAIL MODAL ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.88);
+  z-index: 500;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-overlay.show { display: flex; }
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+  animation: slideUp 0.25s ease both;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.modal::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+
+/* Modal hero */
+.modal-hero {
+  padding: 36px 36px 28px;
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+.modal-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 80% 50%, rgba(255,122,47,0.08) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+.modal-avatar {
+  width: 80px; height: 80px;
+  clip-path: polygon(12px 0%, 100% 0%, calc(100% - 12px) 100%, 0% 100%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 28px;
+  color: var(--white);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.modal-avatar img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.modal-hero-info { position: relative; z-index: 1; }
+
+.modal-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 36px;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.modal-artist {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 12px;
+  opacity: 0.9;
+}
+
+.modal-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.modal-tag {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.modal-close {
+  position: absolute;
+  top: 16px; right: 16px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 20px;
+  cursor: pointer;
+  transition: color 0.2s;
+  z-index: 2;
+  line-height: 1;
+}
+.modal-close:hover { color: var(--white); }
+
+/* Modal body */
+.modal-body { padding: 28px 36px 36px; }
+
+.modal-section-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-section-label::before { content: '//'; color: var(--red); font-size: 10px; }
+
+.modal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  margin-bottom: 28px;
+}
+
+.modal-cell {
+  background: var(--black);
+  padding: 16px 18px;
+}
+
+.modal-cell-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.modal-cell-value {
+  font-size: 14px;
+  color: var(--white);
+  line-height: 1.4;
+}
+
+.modal-cell-value.empty { color: var(--muted); font-style: italic; font-size: 13px; }
+.modal-cell-value a { color: var(--electric); text-decoration: none; }
+.modal-cell-value a:hover { text-decoration: underline; }
+
+.modal-bio {
+  font-size: 14px;
+  line-height: 1.9;
+  color: rgba(255,255,255,0.6);
+  margin-bottom: 28px;
+  padding: 18px;
+  background: var(--black);
+  border: 1px solid var(--border);
+  border-left: 3px solid rgba(255,122,47,0.3);
+}
+
+.modal-close-btn {
+  width: 100%;
+  padding: 14px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.modal-close-btn:hover { border-color: rgba(255,255,255,0.2); color: var(--white); }
+
+/* ── ACTIVE FILTERS ── */
+.active-filters {
+  padding: 12px 80px;
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
+  display: none;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.active-filters.show { display: flex; }
+
+.filter-tag {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  background: rgba(255,122,47,0.1);
+  border: 1px solid rgba(255,122,47,0.3);
+  color: var(--electric);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filter-tag button {
+  background: none;
+  border: none;
+  color: var(--electric);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0;
+  line-height: 1;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.filter-tag button:hover { opacity: 1; }
+
+.clear-all {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+  transition: color 0.2s;
+  margin-left: 4px;
+}
+.clear-all:hover { color: var(--white); }
+
+@media (max-width: 900px) {
+  nav { padding: 14px 20px; }
+  .nav-center { display: none; }
+  .page-header { padding: 40px 20px 32px; }
+  .search-section { padding: 16px 20px; top: 64px; }
+  .active-filters { padding: 10px 20px; }
+  .directory-grid { padding: 24px 0 48px; grid-template-columns: 1fr 1fr; gap: 1px; }
+  .member-card { padding: 24px 20px; }
+  .modal-hero { padding: 28px 24px 24px; }
+  .modal-body { padding: 24px; }
+  .modal-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  .directory-grid { grid-template-columns: 1fr; }
+  .filter-group { width: 100%; }
+  .filter-select { flex: 1; }
+}
+
+@media (max-width: 600px) {
+  nav { padding: 10px 14px; gap: 8px; }
+  .nav-logo img { height: 30px; }
+  .nav-links { gap: 6px; }
+  .nav-links a { font-size: 10px; padding: 5px 8px; }
+  .nav-links a:not(.logout-btn):not(.admin-link) { display: none; }
+  .page-header { padding: 28px 16px 20px; }
+  .page-title { font-size: 40px; }
+  .search-bar { padding: 10px 14px; gap: 8px; flex-wrap: wrap; }
+  .search-input { min-width: 100%; order: -1; }
+  .filter-pills { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  .filter-pill { flex-shrink: 0; }
+  .directory-grid { grid-template-columns: 1fr 1fr; padding: 16px; gap: 10px; }
+  .member-card { padding: 16px 12px; }
+  .member-name { font-size: 14px; }
+  .member-handle { font-size: 10px; }
+  .member-modal { max-width: calc(100vw - 24px); width: 100%; }
+  .member-modal-header { padding: 20px 16px; flex-direction: column; gap: 12px; }
+}
+@media (max-width: 400px) {
+  .directory-grid { grid-template-columns: 1fr; }
+}
+
+/* ── Mobile Nav ── */
+.hamburger { display:none; flex-direction:column; gap:5px; background:none; border:none; cursor:pointer; padding:4px; }
+.hamburger span { display:block; width:22px; height:2px; background:#fff; transition:all 0.25s; }
+.hamburger.open span:nth-child(1) { transform:translateY(7px) rotate(45deg); }
+.hamburger.open span:nth-child(2) { opacity:0; }
+.hamburger.open span:nth-child(3) { transform:translateY(-7px) rotate(-45deg); }
+.mobile-drawer { display:none; position:fixed; top:0; right:0; bottom:0; width:260px; background:#141418; border-left:1px solid rgba(240,240,240,0.15); z-index:200; padding:72px 20px 28px; flex-direction:column; gap:8px; }
+.mobile-drawer.open { display:flex; animation:drawerIn 0.25s ease; }
+@keyframes drawerIn { from { transform:translateX(100%); } to { transform:translateX(0); } }
+.mobile-drawer-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:199; }
+.mobile-drawer-overlay.open { display:block; }
+.mobile-drawer a, .mobile-drawer button { font-family:'Share Tech Mono',monospace; font-size:12px; letter-spacing:0.12em; text-transform:uppercase; color:rgba(184,184,204,1); text-decoration:none; padding:13px 14px; border:1px solid rgba(240,240,240,0.12); background:transparent; cursor:pointer; transition:all 0.2s; display:block; text-align:left; width:100%; }
+.mobile-drawer a:hover,.mobile-drawer button:hover { color:#FF7A2F; border-color:rgba(255,122,47,0.4); }
+.mobile-drawer .drawer-admin { color:#FF7A2F; border-color:rgba(255,122,47,0.25); display:none; }
+.mobile-drawer .drawer-admin.show { display:block; }
+.mobile-drawer .drawer-logout { color:#FF2200; border-color:rgba(255,34,51,0.2); margin-top:12px; }
+@media (max-width:768px) {
+  .hamburger { display:flex; }
+  .nav-right > *:not(.hamburger) { display:none !important; }
+  .nav-center { display:none !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="mobile-drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+<div class="mobile-drawer" id="mobile-drawer">
+  <a href="jaam-profile.html">👤 My Profile</a>
+  <a href="jaam-events.html">🎫 Events</a>
+  <a href="jaam-event-admin.html" class="drawer-admin" id="drawer-admin-link">⚙ Event Admin</a>
+  <button class="drawer-logout" onclick="doLogout()">Sign Out</button>
+</div>
+
+<nav>
+  <a href="jaam-membership.html" class="nav-logo">
+    <img src="JAM.png" alt="JAAM" style="height:40px;width:auto;display:block;mix-blend-mode:screen;">
+  </a>
+  <div class="nav-center">Member <span>Directory</span></div>
+  <div class="nav-right">
+    <a href="jaam-profile.html" class="nav-link">My Profile</a>
+    <a href="jaam-events.html" class="nav-link">Events</a>
+    <a href="jaam-event-admin.html" class="nav-link" id="admin-events-link" style="display:none;color:var(--electric);border:1px solid rgba(255,122,47,0.3);padding:6px 14px;">⚙ Event Admin</a>
+    <div class="nav-user">Hi, <span id="nav-name">...</span></div>
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+    <button class="hamburger" id="hamburger" onclick="toggleDrawer()"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- Loading -->
+<div class="loading-screen" id="loading-screen">
+  <div class="big-spinner"></div>
+  <p>Loading directory...</p>
+</div>
+
+<!-- Main -->
+<div class="main" id="main">
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="page-eyebrow">Members Worldwide</div>
+    <div class="page-title">The Roster.</div>
+    <div class="page-subtitle">Every artist, musician, and creative in the JAAM network. Search, filter, and connect.</div>
+  </div>
+
+  <!-- Search + Filters -->
+  <div class="search-section">
+    <div class="search-wrap">
+      <span class="search-icon">⌕</span>
+      <input class="search-input" type="text" id="search-input" placeholder="Search by name, genre, city...">
+    </div>
+    <div class="filter-group">
+      <select class="filter-select" id="filter-discipline">
+        <option value="">All Disciplines</option>
+        <option>Vocalist / Singer</option>
+        <option>Guitarist</option>
+        <option>Bassist</option>
+        <option>Drummer / Percussionist</option>
+        <option>Keyboardist / Pianist</option>
+        <option>Producer / Beatmaker</option>
+        <option>Composer / Arranger</option>
+        <option>Songwriter / Lyricist</option>
+        <option>DJ</option>
+        <option>Visual Artist</option>
+        <option>Multi-disciplinary</option>
+        <option>Other</option>
+      </select>
+      <select class="filter-select" id="filter-tier">
+        <option value="">All Tiers</option>
+        <option value="apprentice">Apprentice</option>
+        <option value="artist">Artist</option>
+        <option value="maestro">Maestro</option>
+      </select>
+      <select class="filter-select" id="filter-country">
+        <option value="">All Countries</option>
+      </select>
+    </div>
+    <div class="results-info"><span id="result-count">—</span> members</div>
+  </div>
+
+  <!-- Active filters -->
+  <div class="active-filters" id="active-filters"></div>
+
+  <!-- Grid -->
+  <div class="directory-grid" id="directory-grid">
+    <!-- cards injected here -->
+  </div>
+
+</div>
+
+<!-- Member Detail Modal -->
+<div class="modal-overlay" id="member-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-hero">
+      <div class="modal-avatar av-0" id="modal-avatar">??</div>
+      <div class="modal-hero-info">
+        <div class="modal-name" id="modal-name">—</div>
+        <div class="modal-artist" id="modal-artist"></div>
+        <div class="modal-tags" id="modal-tags"></div>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-section-label">About</div>
+      <div class="modal-bio" id="modal-bio">—</div>
+
+      <div class="modal-section-label">Details</div>
+      <div class="modal-grid">
+        <div class="modal-cell">
+          <div class="modal-cell-label">Discipline</div>
+          <div class="modal-cell-value" id="modal-discipline">—</div>
+        </div>
+        <div class="modal-cell">
+          <div class="modal-cell-label">Genres</div>
+          <div class="modal-cell-value" id="modal-genres">—</div>
+        </div>
+        <div class="modal-cell">
+          <div class="modal-cell-label">Location</div>
+          <div class="modal-cell-value" id="modal-location">—</div>
+        </div>
+        <div class="modal-cell">
+          <div class="modal-cell-label">Experience</div>
+          <div class="modal-cell-value" id="modal-experience">—</div>
+        </div>
+        <div class="modal-cell">
+          <div class="modal-cell-label">Portfolio</div>
+          <div class="modal-cell-value" id="modal-portfolio">—</div>
+        </div>
+        <div class="modal-cell">
+          <div class="modal-cell-label">Member Since</div>
+          <div class="modal-cell-value" id="modal-joined">—</div>
+        </div>
+      </div>
+      <button class="modal-close-btn" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var sbClient = null;
+var allMembers = [];
+var currentSearch = '';
+var currentDiscipline = '';
+var currentTier = '';
+var currentCountry = '';
+
+// ── Init ─────────────────────────────────────────────────────
+window.addEventListener('load', function() {
+  try {
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  } catch(e) {
+    showError('Could not connect to database.');
+    return;
+  }
+
+  sbClient.auth.getSession().then(function(res) {
+    if (!res.data || !res.data.session) {
+      window.location.href = 'jaam-login.html';
+      return;
+    }
+
+    var user = res.data.session.user;
+    // Set nav name from email
+    var name = user.email.split('@')[0];
+    document.getElementById('nav-name').textContent = name;
+    if (ADMIN_EMAILS.includes(user.email)) {
+      document.getElementById('admin-events-link').style.display = 'inline-flex';
+      var da = document.getElementById('drawer-admin-link');
+      if (da) da.classList.add('show');
+    }
+
+    loadDirectory();
+    setupFilters();
+  });
+});
+
+// ── Load all active members ───────────────────────────────────
+function loadDirectory() {
+  sbClient.from('members')
+    .select('first_name, last_name, artist_name, discipline, genres, city, country, bio, portfolio, experience, tier, avatar_url, created_at')
+    .eq('status', 'active')
+    .order('created_at', { ascending: false })
+    .range(0, 999)
+    .then(function(res) {
+      document.getElementById('loading-screen').style.display = 'none';
+      document.getElementById('main').classList.add('show');
+
+      if (res.error) {
+        showError('Could not load members: ' + res.error.message);
+        return;
+      }
+
+      allMembers = res.data || [];
+      populateCountryFilter();
+      renderCards(allMembers);
+    });
+}
+
+// ── Populate country dropdown from real data ──────────────────
+function populateCountryFilter() {
+  var countries = [];
+  allMembers.forEach(function(m) {
+    if (m.country && countries.indexOf(m.country) === -1) countries.push(m.country);
+  });
+  countries.sort();
+  var sel = document.getElementById('filter-country');
+  countries.forEach(function(c) {
+    var opt = document.createElement('option');
+    opt.value = c; opt.textContent = c;
+    sel.appendChild(opt);
+  });
+}
+
+// ── Setup filter listeners ────────────────────────────────────
+function setupFilters() {
+  document.getElementById('search-input').addEventListener('input', function() {
+    currentSearch = this.value.trim().toLowerCase();
+    applyFilters();
+  });
+  document.getElementById('filter-discipline').addEventListener('change', function() {
+    currentDiscipline = this.value;
+    applyFilters();
+  });
+  document.getElementById('filter-tier').addEventListener('change', function() {
+    currentTier = this.value;
+    applyFilters();
+  });
+  document.getElementById('filter-country').addEventListener('change', function() {
+    currentCountry = this.value;
+    applyFilters();
+  });
+}
+
+function applyFilters() {
+  var filtered = allMembers.filter(function(m) {
+    var fullName = ((m.first_name || '') + ' ' + (m.last_name || '')).toLowerCase();
+    var artistName = (m.artist_name || '').toLowerCase();
+    var genres = (m.genres || '').toLowerCase();
+    var city = (m.city || '').toLowerCase();
+    var discipline = (m.discipline || '').toLowerCase();
+
+    var matchSearch = !currentSearch ||
+      fullName.includes(currentSearch) ||
+      artistName.includes(currentSearch) ||
+      genres.includes(currentSearch) ||
+      city.includes(currentSearch) ||
+      discipline.includes(currentSearch);
+
+    var matchDiscipline = !currentDiscipline || m.discipline === currentDiscipline;
+    var matchTier = !currentTier || m.tier === currentTier;
+    var matchCountry = !currentCountry || m.country === currentCountry;
+
+    return matchSearch && matchDiscipline && matchTier && matchCountry;
+  });
+
+  updateActiveFilters();
+  renderCards(filtered);
+}
+
+function updateActiveFilters() {
+  var bar = document.getElementById('active-filters');
+  var tags = [];
+
+  if (currentSearch) tags.push({ label: '"' + currentSearch + '"', clear: function(){ document.getElementById('search-input').value=''; currentSearch=''; applyFilters(); } });
+  if (currentDiscipline) tags.push({ label: currentDiscipline, clear: function(){ document.getElementById('filter-discipline').value=''; currentDiscipline=''; applyFilters(); } });
+  if (currentTier) tags.push({ label: cap(currentTier), clear: function(){ document.getElementById('filter-tier').value=''; currentTier=''; applyFilters(); } });
+  if (currentCountry) tags.push({ label: currentCountry, clear: function(){ document.getElementById('filter-country').value=''; currentCountry=''; applyFilters(); } });
+
+  if (tags.length === 0) {
+    bar.classList.remove('show');
+    bar.innerHTML = '';
+    return;
+  }
+
+  bar.classList.add('show');
+  var html = '<span style="font-family:Share Tech Mono,monospace;font-size:11px;color:var(--muted);letter-spacing:0.1em;">Filters:</span>';
+  tags.forEach(function(t, i) {
+    html += '<span class="filter-tag">' + esc(t.label) + '<button onclick="clearFilter(' + i + ')">✕</button></span>';
+  });
+  html += '<button class="clear-all" onclick="clearAllFilters()">Clear all</button>';
+  bar.innerHTML = html;
+  // Store clear functions
+  bar._clearFns = tags.map(function(t){ return t.clear; });
+}
+
+function clearFilter(i) {
+  var bar = document.getElementById('active-filters');
+  if (bar._clearFns && bar._clearFns[i]) bar._clearFns[i]();
+}
+
+function clearAllFilters() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('filter-discipline').value = '';
+  document.getElementById('filter-tier').value = '';
+  document.getElementById('filter-country').value = '';
+  currentSearch = currentDiscipline = currentTier = currentCountry = '';
+  applyFilters();
+}
+
+// ── Render cards ─────────────────────────────────────────────
+function renderCards(members) {
+  document.getElementById('result-count').textContent = members.length;
+  var grid = document.getElementById('directory-grid');
+
+  if (members.length === 0) {
+    var hasFilters = activeFilters.length > 0 || (document.getElementById('search-input') && document.getElementById('search-input').value.trim());
+    grid.innerHTML = '<div class="empty-state">'
+      + '<div class="empty-icon">' + (hasFilters ? '🔍' : '🎸') + '</div>'
+      + '<div class="empty-title">' + (hasFilters ? 'No Members Match Your Filters' : 'No Members Found') + '</div>'
+      + '<div class="empty-sub">' + (hasFilters ? 'Try clearing some filters or broadening your search.' : 'Check back later as the community grows.') + '</div>'
+      + (hasFilters ? '<button onclick="clearAllFilters()" style="margin-top:16px;font-family:\'Share Tech Mono\',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;background:none;border:1px solid rgba(255,122,47,0.4);color:var(--electric);padding:10px 20px;cursor:pointer;">Clear All Filters</button>' : '')
+      + '</div>';
+    return;
+  }
+
+  var html = '';
+  members.forEach(function(m, idx) {
+    try {
+      var firstName = m.first_name || '';
+      var lastName = m.last_name || '';
+      var fullName = (firstName + ' ' + lastName).trim() || 'Unknown';
+      var initials = ((firstName[0] || '') + (lastName[0] || '')).toUpperCase() || '?';
+      var artistName = m.artist_name || '';
+      var discipline = m.discipline || '';
+      var genres = m.genres || '';
+      var city = m.city || '';
+      var country = m.country || '';
+      var location = [city, country].filter(Boolean).join(', ') || 'Unknown';
+      var tier = m.tier || 'apprentice';
+      var joined = '';
+      try { joined = m.created_at ? new Date(m.created_at).toLocaleDateString('en-US', { year:'numeric', month:'short' }) : ''; } catch(e){}
+      var globalIdx = allMembers.indexOf(m);
+      var avClass = 'av-' + (globalIdx % 5);
+      var avContent = m.avatar_url
+        ? '<img src="' + esc(m.avatar_url) + '" alt="' + esc(fullName) + '">'
+        : initials;
+
+      html += '<div class="member-card" onclick="openMember(' + globalIdx + ')" style="animation-delay:' + (idx * 0.04) + 's">' +
+        '<div class="card-avatar ' + (m.avatar_url ? '' : avClass) + '">' + avContent + '</div>' +
+        '<div class="card-name">' + esc(fullName) + '</div>' +
+        (artistName ? '<div class="card-artist">' + esc(artistName) + '</div>' : '<div style="margin-bottom:14px;"></div>') +
+        (discipline ? '<div class="card-discipline">' + esc(discipline) + '</div>' : '') +
+        '<div class="card-location">' + esc(location) + '</div>' +
+        (genres ? '<div class="card-genres">' + esc(genres) + '</div>' : '') +
+        '<div class="card-footer">' +
+          '<span class="card-tier ' + tier + '">' + cap(tier) + '</span>' +
+          (joined ? '<span class="card-joined">Since ' + joined + '</span>' : '') +
+        '</div>' +
+      '</div>';
+    } catch(err) {
+      console.error('Card render error:', err);
+    }
+  });
+
+  grid.innerHTML = html;
+}
+
+// ── Open member detail ────────────────────────────────────────
+function openMember(idx) {
+  var m = allMembers[idx];
+  if (!m) return;
+
+  var firstName = m.first_name || '';
+  var lastName = m.last_name || '';
+  var fullName = (firstName + ' ' + lastName).trim() || 'Unknown';
+  var initials = ((firstName[0] || '') + (lastName[0] || '')).toUpperCase() || '?';
+  var tier = m.tier || 'apprentice';
+  var joined = '';
+  try { joined = m.created_at ? new Date(m.created_at).toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' }) : '—'; } catch(e){}
+  var location = [m.city, m.country].filter(Boolean).join(', ') || '—';
+
+  // Avatar
+  var avatarEl = document.getElementById('modal-avatar');
+  avatarEl.className = 'modal-avatar av-' + (idx % 5);
+  if (m.avatar_url) {
+    avatarEl.innerHTML = '<img src="' + esc(m.avatar_url) + '" alt="' + esc(fullName) + '">';
+  } else {
+    avatarEl.textContent = initials;
+  }
+
+  document.getElementById('modal-name').textContent = fullName.toUpperCase();
+
+  var artistEl = document.getElementById('modal-artist');
+  artistEl.textContent = m.artist_name ? '— ' + m.artist_name + ' —' : '';
+
+  // Tags: tier + discipline
+  var tagsEl = document.getElementById('modal-tags');
+  tagsEl.innerHTML = '';
+  [{label: cap(tier)}, {label: m.discipline || ''}].forEach(function(t) {
+    if (!t.label) return;
+    var span = document.createElement('span');
+    span.className = 'modal-tag';
+    span.textContent = t.label;
+    tagsEl.appendChild(span);
+  });
+
+  // Bio
+  var bioEl = document.getElementById('modal-bio');
+  bioEl.textContent = m.bio || 'No bio provided.';
+
+  // Fields
+  setModalField('modal-discipline', m.discipline);
+  setModalField('modal-genres', m.genres);
+  setModalField('modal-location', location);
+  setModalField('modal-experience', m.experience);
+  setModalField('modal-joined', joined);
+
+  var portEl = document.getElementById('modal-portfolio');
+  if (m.portfolio) {
+    portEl.innerHTML = '<a href="' + esc(m.portfolio) + '" target="_blank" rel="noopener">' + esc(m.portfolio) + '</a>';
+    portEl.classList.remove('empty');
+  } else {
+    portEl.textContent = 'Not provided';
+    portEl.classList.add('empty');
+  }
+
+  document.getElementById('member-modal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function setModalField(id, val) {
+  var el = document.getElementById(id);
+  if (val) { el.textContent = val; el.classList.remove('empty'); }
+  else { el.textContent = 'Not provided'; el.classList.add('empty'); }
+}
+
+function closeModal() {
+  document.getElementById('member-modal').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+// Close on overlay click
+document.getElementById('member-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Close on Escape
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeModal();
+});
+
+function showError(msg) {
+  document.getElementById('loading-screen').innerHTML =
+    '<div style="text-align:center;padding:40px 20px;">' +
+    '<div style="font-family:Bebas Neue,sans-serif;font-size:40px;color:var(--red);margin-bottom:16px;">Error</div>' +
+    '<p style="color:var(--muted);font-size:14px;max-width:380px;">' + msg + '</p>' +
+    '</div>';
+  document.getElementById('loading-screen').style.display = 'flex';
+}
+
+function toggleDrawer() {
+  var h = document.getElementById('hamburger');
+  var d = document.getElementById('mobile-drawer');
+  var o = document.getElementById('drawer-overlay');
+  var open = d.classList.toggle('open');
+  h.classList.toggle('open', open);
+  o.classList.toggle('open', open);
+}
+function closeDrawer() {
+  ['hamburger','mobile-drawer','drawer-overlay'].forEach(function(id) {
+    var el = document.getElementById(id); if (el) el.classList.remove('open');
+  });
+}
+function doLogout() {
+  if (sbClient) sbClient.auth.signOut().then(function(){ window.location.href = 'jaam-login.html'; });
+  else window.location.href = 'jaam-login.html';
+}
+
+function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+function esc(s) {
+  return String(s || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+</script>
+</body>
+</html>

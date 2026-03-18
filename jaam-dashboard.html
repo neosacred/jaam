@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --black:#0a0a0a;--deep:#0f0f13;--surface:#141418;--panel:#1a1a20;
+  --electric:#FF7A2F;--red:#FF2200;--white:#ffffff;--muted:#b8b8cc;
+  --border:rgba(240,240,240,0.15);--success:#00e57a;--warning:#ffd166;--danger:#ff4455;
+}
+html,body{min-height:100%;}
+body{background:var(--black);color:var(--white);font-family:'Barlow',sans-serif;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.1) 2px,rgba(0,0,0,0.1) 4px);pointer-events:none;z-index:999;}
+
+/* NAV */
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 48px;background:rgba(10,10,10,0.97);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+nav::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--red),var(--electric),var(--red));}
+.nav-logo{text-decoration:none;display:flex;align-items:center;}
+.nav-logo span{font-size:13px;font-family:'Share Tech Mono',monospace;color:var(--electric);letter-spacing:0.2em;margin-left:12px;}
+.nav-right{display:flex;align-items:center;gap:16px;}
+.nav-link{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);text-decoration:none;padding:8px 14px;border:1px solid transparent;transition:all 0.2s;}
+.nav-link:hover,.nav-link.active{color:var(--electric);border-color:rgba(255,122,47,0.3);}
+.nav-user{font-family:'Share Tech Mono',monospace;font-size:13px;letter-spacing:0.1em;color:var(--muted);}
+.nav-user span{color:var(--electric);}
+.logout-btn{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);background:none;border:1px solid var(--border);padding:8px 16px;cursor:pointer;transition:all 0.2s;}
+.logout-btn:hover{border-color:var(--red);color:var(--red);}
+
+/* LOADING */
+.loading-screen{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 72px);flex-direction:column;gap:16px;}
+.big-spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--electric);border-radius:50%;animation:spin 0.8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-screen p{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.15em;color:var(--muted);text-transform:uppercase;}
+.main{display:none;}.main.show{display:block;}
+
+/* PAGE HEADER */
+.page-header{padding:32px 48px 24px;border-bottom:1px solid var(--border);background:var(--deep);display:flex;align-items:flex-end;justify-content:space-between;gap:24px;}
+.page-eyebrow{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:var(--electric);margin-bottom:8px;}
+.page-title{font-family:'Bebas Neue',sans-serif;font-size:48px;letter-spacing:0.04em;line-height:1;}
+.page-sub{font-size:14px;color:var(--muted);margin-top:6px;}
+.last-updated{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.1em;color:rgba(255,255,255,0.25);}
+
+/* KPI GRID */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--border);border-bottom:1px solid var(--border);}
+.kpi-card{background:var(--deep);padding:28px 32px;position:relative;overflow:hidden;transition:background 0.2s;}
+.kpi-card:hover{background:var(--surface);}
+.kpi-card::after{content:attr(data-icon);position:absolute;right:16px;bottom:8px;font-size:48px;opacity:0.07;line-height:1;pointer-events:none;}
+.kpi-label{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+.kpi-value{font-family:'Bebas Neue',sans-serif;font-size:52px;letter-spacing:0.04em;line-height:1;color:var(--electric);}
+.kpi-value.green{color:var(--success);}
+.kpi-value.yellow{color:var(--warning);}
+.kpi-value.red{color:var(--danger);}
+.kpi-delta{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.1em;color:var(--muted);margin-top:6px;}
+.kpi-delta.up{color:var(--success);}
+.kpi-delta.down{color:var(--danger);}
+
+/* MAIN GRID */
+.dashboard-grid{display:grid;grid-template-columns:2fr 1fr;gap:0;border-bottom:1px solid var(--border);}
+
+/* PANELS */
+.panel{padding:28px 32px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);}
+.panel:last-child{border-right:none;}
+.panel-title{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--electric);margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;}
+.panel-title a{color:var(--muted);text-decoration:none;font-size:10px;letter-spacing:0.12em;}
+.panel-title a:hover{color:var(--electric);}
+
+/* MEMBER GROWTH CHART */
+.chart-wrap{height:180px;display:flex;align-items:flex-end;gap:6px;padding:0 4px;}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;}
+.bar{width:100%;background:rgba(255,122,47,0.2);border-top:2px solid var(--electric);position:relative;transition:all 0.4s ease;cursor:default;}
+.bar:hover{background:rgba(255,122,47,0.35);}
+.bar-label{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:0.1em;color:var(--muted);text-align:center;}
+.bar-val{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--electric);position:absolute;top:-18px;left:50%;transform:translateX(-50%);white-space:nowrap;}
+
+/* DISCIPLINE BREAKDOWN */
+.disc-list{display:flex;flex-direction:column;gap:10px;}
+.disc-row{display:flex;align-items:center;gap:12px;}
+.disc-name{font-size:13px;color:var(--white);min-width:100px;}
+.disc-bar-wrap{flex:1;height:6px;background:rgba(255,255,255,0.06);position:relative;}
+.disc-bar-fill{height:100%;background:var(--electric);transition:width 0.5s ease;}
+.disc-count{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);min-width:28px;text-align:right;}
+
+/* PENDING APPROVALS LIST */
+.pending-list{display:flex;flex-direction:column;gap:0;}
+.pending-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
+.pending-row:last-child{border-bottom:none;}
+.pending-avatar{width:36px;height:36px;background:linear-gradient(135deg,var(--red),var(--electric));clip-path:polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;flex-shrink:0;}
+.pending-info{flex:1;min-width:0;}
+.pending-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pending-meta{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:0.08em;margin-top:2px;}
+.pending-btn{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;padding:6px 12px;border:1px solid rgba(0,229,122,0.3);background:transparent;color:var(--success);cursor:pointer;transition:all 0.15s;flex-shrink:0;}
+.pending-btn:hover{background:rgba(0,229,122,0.1);}
+
+/* RENEWAL WARNING LIST */
+.renewal-list{display:flex;flex-direction:column;gap:0;}
+.renewal-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);}
+.renewal-row:last-child{border-bottom:none;}
+.renewal-info{flex:1;min-width:0;}
+.renewal-name{font-size:13px;font-weight:500;}
+.renewal-date{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);margin-top:2px;}
+.renewal-days{font-family:'Share Tech Mono',monospace;font-size:11px;font-weight:600;flex-shrink:0;padding:3px 8px;border:1px solid;}
+.renewal-days.critical{color:var(--danger);border-color:rgba(255,68,85,0.3);background:rgba(255,68,85,0.06);}
+.renewal-days.warning{color:var(--warning);border-color:rgba(255,209,102,0.3);background:rgba(255,209,102,0.06);}
+.renewal-days.ok{color:var(--success);border-color:rgba(0,229,122,0.3);background:rgba(0,229,122,0.06);}
+
+/* RECENT EVENTS */
+.event-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--border);}
+.event-row:last-child{border-bottom:none;}
+.event-date-badge{flex-shrink:0;width:44px;text-align:center;background:var(--surface);border:1px solid var(--border);padding:6px 4px;}
+.event-date-month{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--electric);}
+.event-date-day{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:0.04em;line-height:1;color:var(--white);}
+.event-info{flex:1;min-width:0;}
+.event-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.event-meta{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);margin-top:2px;}
+.event-capacity{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);flex-shrink:0;}
+
+/* TIER DOUGHNUT */
+.tier-chart-wrap{display:flex;align-items:center;gap:24px;padding:8px 0;}
+.tier-donut{position:relative;width:100px;height:100px;flex-shrink:0;}
+.tier-donut svg{width:100%;height:100%;transform:rotate(-90deg);}
+.tier-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.tier-donut-total{font-family:'Bebas Neue',sans-serif;font-size:28px;color:var(--white);line-height:1;}
+.tier-donut-label{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;}
+.tier-legend{display:flex;flex-direction:column;gap:10px;}
+.tier-legend-row{display:flex;align-items:center;gap:8px;font-size:13px;}
+.tier-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.tier-legend-count{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);margin-left:auto;}
+
+/* QUICK ACTIONS */
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.qa-btn{display:flex;flex-direction:column;gap:6px;padding:16px;background:var(--surface);border:1px solid var(--border);text-decoration:none;transition:all 0.2s;cursor:pointer;}
+.qa-btn:hover{border-color:rgba(255,122,47,0.4);background:rgba(255,122,47,0.04);}
+.qa-icon{font-size:22px;line-height:1;}
+.qa-label{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:var(--muted);}
+.qa-btn:hover .qa-label{color:var(--electric);}
+
+/* EMPTY */
+.mini-empty{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.1em;color:rgba(255,255,255,0.2);text-align:center;padding:24px 0;}
+
+/* TOAST */
+.toast{position:fixed;bottom:32px;right:32px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--electric);padding:14px 20px;font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.08em;color:var(--white);z-index:600;display:none;animation:slideIn 0.3s ease;max-width:320px;}
+.toast.show{display:block;}
+.toast.success{border-left-color:var(--success);color:var(--success);}
+.toast.error{border-left-color:var(--danger);color:var(--danger);}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+
+@media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(3,1fr);}.dashboard-grid{grid-template-columns:1fr;}}
+@media(max-width:700px){.kpi-grid{grid-template-columns:repeat(2,1fr);}.page-header{padding:24px 20px;}.panel{padding:20px;}.kpi-card{padding:20px;}nav{padding:12px 16px;}.quick-actions{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="jaam-membership.html" class="nav-logo">
+    <img src="JAM.png" alt="JAAM" style="height:40px;width:auto;display:block;mix-blend-mode:screen;">
+    <span>// DASHBOARD</span>
+  </a>
+  <div class="nav-right">
+    <a href="jaam-dashboard.html" class="nav-link active">Dashboard</a>
+    <a href="jaam-admin.html" class="nav-link">Members</a>
+    <a href="jaam-event-admin.html" class="nav-link">Events</a>
+    <a href="jaam-announcements.html" class="nav-link">Announcements</a>
+    <a href="jaam-store-admin.html" class="nav-link">Store</a>
+    <div class="nav-user">Signed in as <span id="nav-email">...</span></div>
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+  </div>
+</nav>
+
+<div class="loading-screen" id="loading-screen">
+  <div class="big-spinner"></div>
+  <p>Loading dashboard...</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="main" id="main">
+
+  <!-- Page header -->
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">// Admin</div>
+      <div class="page-title">Dashboard</div>
+      <div class="page-sub">Community health at a glance</div>
+    </div>
+    <div class="last-updated" id="last-updated"></div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card" data-icon="👥">
+      <div class="kpi-label">Total Members</div>
+      <div class="kpi-value" id="kpi-total">—</div>
+      <div class="kpi-delta" id="kpi-total-delta"></div>
+    </div>
+    <div class="kpi-card" data-icon="✅">
+      <div class="kpi-label">Active Members</div>
+      <div class="kpi-value green" id="kpi-active">—</div>
+      <div class="kpi-delta" id="kpi-active-pct"></div>
+    </div>
+    <div class="kpi-card" data-icon="⏳">
+      <div class="kpi-label">Pending Approval</div>
+      <div class="kpi-value yellow" id="kpi-pending">—</div>
+      <div class="kpi-delta"><a href="jaam-admin.html?filter=pending" style="color:var(--electric);text-decoration:none;font-size:11px;letter-spacing:0.1em;">Review →</a></div>
+    </div>
+    <div class="kpi-card" data-icon="🔄">
+      <div class="kpi-label">Expiring (30 days)</div>
+      <div class="kpi-value yellow" id="kpi-expiring">—</div>
+      <div class="kpi-delta" id="kpi-expiring-sub"></div>
+    </div>
+    <div class="kpi-card" data-icon="🎫">
+      <div class="kpi-label">Events This Month</div>
+      <div class="kpi-value" id="kpi-events">—</div>
+      <div class="kpi-delta" id="kpi-bookings"></div>
+    </div>
+  </div>
+
+  <!-- Main dashboard grid -->
+  <div class="dashboard-grid">
+
+    <!-- Left col: Growth chart -->
+    <div class="panel">
+      <div class="panel-title">
+        Member Growth (last 6 months)
+        <a href="jaam-admin.html">View all →</a>
+      </div>
+      <div class="chart-wrap" id="growth-chart">
+        <div class="mini-empty">Loading chart...</div>
+      </div>
+    </div>
+
+    <!-- Right col: Tier breakdown -->
+    <div class="panel">
+      <div class="panel-title">Membership Tiers</div>
+      <div class="tier-chart-wrap">
+        <div class="tier-donut">
+          <svg viewBox="0 0 36 36" id="donut-svg">
+            <circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="3.5"/>
+          </svg>
+          <div class="tier-donut-center">
+            <div class="tier-donut-total" id="donut-total">0</div>
+            <div class="tier-donut-label">Members</div>
+          </div>
+        </div>
+        <div class="tier-legend" id="tier-legend"></div>
+      </div>
+    </div>
+
+    <!-- Left col: Discipline breakdown -->
+    <div class="panel">
+      <div class="panel-title">Top Disciplines</div>
+      <div class="disc-list" id="disc-list">
+        <div class="mini-empty">Loading...</div>
+      </div>
+    </div>
+
+    <!-- Right col: Pending approvals -->
+    <div class="panel">
+      <div class="panel-title">
+        Pending Approvals
+        <a href="jaam-admin.html?filter=pending">All →</a>
+      </div>
+      <div class="pending-list" id="pending-list">
+        <div class="mini-empty">Loading...</div>
+      </div>
+    </div>
+
+    <!-- Left col: Upcoming events -->
+    <div class="panel">
+      <div class="panel-title">
+        Upcoming Events
+        <a href="jaam-event-admin.html">Manage →</a>
+      </div>
+      <div id="events-list"><div class="mini-empty">Loading...</div></div>
+    </div>
+
+    <!-- Right col: Renewals due -->
+    <div class="panel">
+      <div class="panel-title">
+        Renewals Due Soon
+        <a href="jaam-admin.html">All →</a>
+      </div>
+      <div class="renewal-list" id="renewal-list">
+        <div class="mini-empty">Loading...</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Quick actions row -->
+  <div style="padding:28px 32px;border-bottom:1px solid var(--border);">
+    <div style="font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--electric);margin-bottom:16px;">// Quick Actions</div>
+    <div class="quick-actions">
+      <a href="jaam-announcements.html" class="qa-btn">
+        <div class="qa-icon">📣</div>
+        <div class="qa-label">Send Announcement</div>
+      </a>
+      <a href="jaam-event-editor.html" class="qa-btn">
+        <div class="qa-icon">🎵</div>
+        <div class="qa-label">Create Event</div>
+      </a>
+      <a href="jaam-store-admin.html" class="qa-btn">
+        <div class="qa-icon">🛍</div>
+        <div class="qa-label">Manage Store</div>
+      </a>
+      <a href="jaam-donate.html" class="qa-btn">
+        <div class="qa-icon">💛</div>
+        <div class="qa-label">Donations Page</div>
+      </a>
+      <a href="jaam-admin.html?filter=pending" class="qa-btn">
+        <div class="qa-icon">✅</div>
+        <div class="qa-label">Approve Members</div>
+      </a>
+      <a href="jaam-forum.html" class="qa-btn">
+        <div class="qa-icon">💬</div>
+        <div class="qa-label">Member Forum</div>
+      </a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+var sbClient = null;
+
+window.addEventListener('load', function() {
+  try { sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }
+  catch(e) { showError('Could not connect to database.'); return; }
+
+  sbClient.auth.getSession().then(function(res) {
+    if (!res.data || !res.data.session) { window.location.href = 'jaam-login.html'; return; }
+    var email = res.data.session.user.email.toLowerCase();
+    if (ADMIN_EMAILS.indexOf(email) === -1) { window.location.href = 'jaam-profile.html'; return; }
+    document.getElementById('nav-email').textContent = email;
+    loadDashboard();
+  });
+});
+
+async function loadDashboard() {
+  document.getElementById('last-updated').textContent = 'Updated: ' + new Date().toLocaleTimeString('en-US', {hour:'2-digit',minute:'2-digit'});
+
+  await Promise.all([
+    loadMemberStats(),
+    loadPendingApprovals(),
+    loadUpcomingEvents(),
+    loadRenewals()
+  ]);
+
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('main').classList.add('show');
+}
+
+async function loadMemberStats() {
+  var res = await sbClient.from('members').select('status,tier,discipline,created_at,membership_expires_at');
+  if (res.error || !res.data) return;
+  var members = res.data;
+
+  var total   = members.length;
+  var active  = members.filter(function(m){ return (m.status||'').toLowerCase() === 'approved' || (m.status||'').toLowerCase() === 'active'; }).length;
+  var pending = members.filter(function(m){ return (m.status||'').toLowerCase() === 'pending'; }).length;
+
+  // Expiring in 30 days
+  var now = Date.now();
+  var in30 = now + 30*24*3600*1000;
+  var expiring = members.filter(function(m){
+    if (!m.membership_expires_at) return false;
+    var d = new Date(m.membership_expires_at).getTime();
+    return d > now && d <= in30;
+  }).length;
+
+  document.getElementById('kpi-total').textContent = total;
+  document.getElementById('kpi-active').textContent = active;
+  document.getElementById('kpi-pending').textContent = pending;
+  document.getElementById('kpi-expiring').textContent = expiring;
+  document.getElementById('kpi-active-pct').textContent = total ? Math.round(active/total*100) + '% of total' : '';
+  document.getElementById('kpi-expiring-sub').textContent = expiring ? expiring + ' member' + (expiring>1?'s':'')+' need renewal' : 'All good ✓';
+
+  // Growth chart — last 6 months
+  buildGrowthChart(members);
+
+  // Tier donut
+  buildTierDonut(members);
+
+  // Discipline breakdown
+  buildDiscBreakdown(members);
+}
+
+function buildGrowthChart(members) {
+  var months = [];
+  var now = new Date();
+  for (var i = 5; i >= 0; i--) {
+    var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ label: d.toLocaleString('default',{month:'short'}), year: d.getFullYear(), month: d.getMonth(), count: 0 });
+  }
+  members.forEach(function(m) {
+    if (!m.created_at) return;
+    var d = new Date(m.created_at);
+    months.forEach(function(mo) {
+      if (d.getFullYear() === mo.year && d.getMonth() === mo.month) mo.count++;
+    });
+  });
+  var maxCount = Math.max.apply(null, months.map(function(m){return m.count;})) || 1;
+  var html = months.map(function(mo) {
+    var h = Math.max(8, Math.round(mo.count / maxCount * 160));
+    return '<div class="bar-col"><div class="bar" style="height:'+h+'px"><span class="bar-val">'+mo.count+'</span></div><div class="bar-label">'+mo.label+'</div></div>';
+  }).join('');
+  document.getElementById('growth-chart').innerHTML = html;
+}
+
+function buildTierDonut(members) {
+  var tiers = { apprentice: 0, artist: 0, maestro: 0 };
+  members.forEach(function(m){ var t = (m.tier||'apprentice').toLowerCase(); if(tiers[t]!==undefined) tiers[t]++; else tiers.apprentice++; });
+  var total = members.length || 1;
+  var colors = { apprentice: '#b8b8cc', artist: '#FF7A2F', maestro: '#FF2200' };
+  var radius = 15.9, circ = 2 * Math.PI * radius;
+  var offset = 0;
+  var circles = '';
+  Object.keys(tiers).forEach(function(t) {
+    var pct = tiers[t] / total;
+    var dash = circ * pct;
+    circles += '<circle cx="18" cy="18" r="'+radius+'" fill="none" stroke="'+colors[t]+'" stroke-width="3.5" stroke-dasharray="'+dash+' '+(circ-dash)+'" stroke-dashoffset="-'+offset+'" opacity="0.85"/>';
+    offset += dash;
+  });
+  document.getElementById('donut-svg').innerHTML = '<circle cx="18" cy="18" r="'+radius+'" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="3.5"/>'+circles;
+  document.getElementById('donut-total').textContent = members.length;
+
+  var legendHtml = Object.keys(tiers).map(function(t){
+    return '<div class="tier-legend-row"><div class="tier-dot" style="background:'+colors[t]+'"></div><span style="text-transform:capitalize">'+t+'</span><span class="tier-legend-count">'+tiers[t]+'</span></div>';
+  }).join('');
+  document.getElementById('tier-legend').innerHTML = legendHtml;
+}
+
+function buildDiscBreakdown(members) {
+  var counts = {};
+  members.forEach(function(m){ var d = m.discipline||'Unknown'; counts[d] = (counts[d]||0)+1; });
+  var sorted = Object.keys(counts).sort(function(a,b){return counts[b]-counts[a];}).slice(0,6);
+  var max = counts[sorted[0]] || 1;
+  if (!sorted.length) { document.getElementById('disc-list').innerHTML = '<div class="mini-empty">No data yet</div>'; return; }
+  document.getElementById('disc-list').innerHTML = sorted.map(function(d){
+    var pct = Math.round(counts[d]/max*100);
+    return '<div class="disc-row"><div class="disc-name">'+esc(d)+'</div><div class="disc-bar-wrap"><div class="disc-bar-fill" style="width:'+pct+'%"></div></div><div class="disc-count">'+counts[d]+'</div></div>';
+  }).join('');
+}
+
+async function loadPendingApprovals() {
+  var res = await sbClient.from('members').select('first_name,last_name,email,discipline,created_at').eq('status','pending').order('created_at',{ascending:true}).limit(5);
+  var el = document.getElementById('pending-list');
+  if (res.error || !res.data || !res.data.length) { el.innerHTML = '<div class="mini-empty">No pending approvals ✓</div>'; return; }
+  el.innerHTML = res.data.map(function(m){
+    var name = ((m.first_name||'')+' '+(m.last_name||'')).trim() || m.email;
+    var initials = (m.first_name||'?')[0] + (m.last_name||'?')[0];
+    var ago = timeAgo(m.created_at);
+    return '<div class="pending-row">'
+      +'<div class="pending-avatar">'+esc(initials.toUpperCase())+'</div>'
+      +'<div class="pending-info"><div class="pending-name">'+esc(name)+'</div><div class="pending-meta">'+esc(m.discipline||'—')+' · Applied '+ago+'</div></div>'
+      +'<button class="pending-btn" onclick="quickApprove(\''+esc(m.email)+'\',this)">Approve</button>'
+      +'</div>';
+  }).join('');
+}
+
+async function quickApprove(email, btn) {
+  btn.disabled = true; btn.textContent = '...';
+  var now = new Date();
+  var expires = new Date(now.getFullYear()+1, now.getMonth(), now.getDate()).toISOString();
+  var res = await sbClient.from('members').update({ status:'approved', membership_expires_at: expires }).eq('email', email);
+  if (res.error) { showToast('Error: '+res.error.message,'error'); btn.disabled=false; btn.textContent='Approve'; return; }
+  btn.closest('.pending-row').style.opacity='0.4';
+  btn.textContent='✓ Done';
+  showToast('✓ Approved — membership set for 1 year','success');
+  loadMemberStats();
+}
+
+async function loadUpcomingEvents() {
+  var res = await sbClient.from('events').select('id,title,event_date,capacity,bookings(count)').gte('event_date', new Date().toISOString()).order('event_date',{ascending:true}).limit(5);
+  var el = document.getElementById('events-list');
+  if (res.error || !res.data || !res.data.length) { el.innerHTML = '<div class="mini-empty">No upcoming events</div>'; return; }
+  el.innerHTML = res.data.map(function(ev){
+    var d = new Date(ev.event_date);
+    var mon = d.toLocaleString('default',{month:'short'}).toUpperCase();
+    var day = d.getDate();
+    var booked = ev.bookings ? ev.bookings.length : 0;
+    var cap = ev.capacity ? booked+'/'+ev.capacity : booked+' booked';
+    return '<div class="event-row">'
+      +'<div class="event-date-badge"><div class="event-date-month">'+mon+'</div><div class="event-date-day">'+day+'</div></div>'
+      +'<div class="event-info"><div class="event-name">'+esc(ev.title)+'</div><div class="event-meta">'+d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})+'</div></div>'
+      +'<div class="event-capacity">'+cap+'</div>'
+      +'</div>';
+  }).join('');
+
+  // KPI events this month
+  var thisMonth = new Date(); thisMonth.setDate(1); thisMonth.setHours(0,0,0,0);
+  var nextMonth = new Date(thisMonth.getFullYear(), thisMonth.getMonth()+1, 1);
+  var evRes = await sbClient.from('events').select('id',{count:'exact'}).gte('event_date',thisMonth.toISOString()).lt('event_date',nextMonth.toISOString());
+  document.getElementById('kpi-events').textContent = evRes.count || 0;
+  document.getElementById('kpi-bookings').textContent = 'this month';
+}
+
+async function loadRenewals() {
+  var now = new Date().toISOString();
+  var in60 = new Date(Date.now() + 60*24*3600*1000).toISOString();
+  var res = await sbClient.from('members').select('first_name,last_name,email,membership_expires_at').gte('membership_expires_at', now).lte('membership_expires_at', in60).order('membership_expires_at',{ascending:true}).limit(6);
+  var el = document.getElementById('renewal-list');
+  if (res.error || !res.data || !res.data.length) { el.innerHTML = '<div class="mini-empty">No renewals due in 60 days ✓</div>'; return; }
+  el.innerHTML = res.data.map(function(m){
+    var name = ((m.first_name||'')+' '+(m.last_name||'')).trim() || m.email;
+    var days = Math.ceil((new Date(m.membership_expires_at) - Date.now()) / 86400000);
+    var cls = days <= 7 ? 'critical' : days <= 30 ? 'warning' : 'ok';
+    var label = days === 0 ? 'Today' : days < 0 ? 'Expired' : days+'d';
+    return '<div class="renewal-row">'
+      +'<div class="renewal-info"><div class="renewal-name">'+esc(name)+'</div><div class="renewal-date">Expires '+new Date(m.membership_expires_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})+'</div></div>'
+      +'<div class="renewal-days '+cls+'">'+label+'</div>'
+      +'</div>';
+  }).join('');
+}
+
+function timeAgo(iso) {
+  if (!iso) return '—';
+  var diff = Date.now() - new Date(iso).getTime();
+  var days = Math.floor(diff/86400000);
+  if (days === 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 30) return days+'d ago';
+  var months = Math.floor(days/30);
+  return months+'mo ago';
+}
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+function showToast(msg,type){ var t=document.getElementById('toast'); t.textContent=msg; t.className='toast show'+(type?' '+type:''); clearTimeout(t._t); t._t=setTimeout(function(){t.classList.remove('show');},3500); }
+function showError(msg){ document.getElementById('loading-screen').innerHTML='<div style="text-align:center;padding:40px;"><div style="font-size:32px;margin-bottom:16px;">⚠</div><div style="color:var(--danger);font-family:Share Tech Mono,monospace;font-size:13px;">'+msg+'</div></div>'; }
+function doLogout(){ if(sbClient) sbClient.auth.signOut().then(function(){window.location.href='jaam-login.html';}); else window.location.href='jaam-login.html'; }
+</script>
+</body>
+</html>

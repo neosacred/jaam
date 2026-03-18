@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>JAAM — Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script src="jaam-config.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#0a0a0a;color:#fff;font-family:'DM Sans',sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+input,button,select{font-family:inherit;font-size:16px!important}
+
+:root{
+  --bg:#0a0a0a; --surface:#111115; --card:#18181f; --border:rgba(255,255,255,0.08);
+  --orange:#FF7A2F; --green:#00E57A; --red:#FF3333; --yellow:#FFD166;
+  --muted:#666680; --text:#f0f0f5;
+}
+
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;}
+
+/* HEADER */
+#header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;height:52px;background:var(--bg);
+  border-bottom:1px solid var(--border);flex-shrink:0;position:relative;z-index:50;
+}
+#header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--orange),transparent);}
+.logo{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:0.12em;}
+.logo em{color:var(--orange);font-style:normal;}
+#flip-btn{display:none;background:transparent;border:1px solid var(--border);
+  color:var(--muted);padding:5px 12px;font-family:'DM Mono',monospace;
+  font-size:10px;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;}
+#flip-btn:hover{border-color:var(--orange);color:var(--orange);}
+
+/* TABS */
+#tabbar{display:flex;flex-shrink:0;background:var(--surface);border-bottom:1px solid var(--border);}
+.tab{flex:1;padding:11px 0;font-family:'DM Mono',monospace;font-size:10px;
+  letter-spacing:0.14em;text-transform:uppercase;color:var(--muted);
+  background:transparent;border:none;cursor:pointer;position:relative;transition:color .2s;}
+.tab.active{color:var(--text);}
+.tab.active::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--orange);}
+
+/* CONTENT */
+#content{flex:1;position:relative;overflow:hidden;}
+.panel{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;background:var(--bg);}
+.panel.active{display:flex;}
+
+/* SCAN PANEL */
+#panel-scan{background:#000;}
+#video-container{flex:1;position:relative;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;}
+#cam-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;}
+
+/* Overlay frame */
+#scan-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+#scan-frame{position:relative;width:min(72vw,300px);height:min(72vw,300px);}
+.fc{position:absolute;width:36px;height:36px;border-color:var(--orange);border-style:solid;}
+.fc.tl{top:0;left:0;border-width:4px 0 0 4px;}
+.fc.tr{top:0;right:0;border-width:4px 4px 0 0;}
+.fc.bl{bottom:0;left:0;border-width:0 0 4px 4px;}
+.fc.br{bottom:0;right:0;border-width:0 4px 4px 0;}
+/* dim everything outside frame */
+.scan-dim{position:absolute;background:rgba(0,0,0,0.65);}
+#dim-t{top:0;left:0;right:0;bottom:calc(50% + min(36vw,150px));}
+#dim-b{bottom:0;left:0;right:0;top:calc(50% + min(36vw,150px));}
+#dim-l{top:calc(50% - min(36vw,150px));bottom:calc(50% - min(36vw,150px));left:0;right:calc(50% + min(36vw,150px));}
+#dim-r{top:calc(50% - min(36vw,150px));bottom:calc(50% - min(36vw,150px));right:0;left:calc(50% + min(36vw,150px));}
+
+#scan-line{position:absolute;left:4px;right:4px;height:2px;
+  background:linear-gradient(90deg,transparent,var(--orange),transparent);
+  box-shadow:0 0 8px var(--orange);
+  animation:sweep 2s ease-in-out infinite;}
+@keyframes sweep{0%,100%{top:4px;}50%{top:calc(100% - 6px);}}
+.scan-hint{position:absolute;bottom:-32px;left:50%;transform:translateX(-50%);
+  font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.1em;
+  color:rgba(255,255,255,0.4);white-space:nowrap;text-transform:uppercase;}
+
+/* No camera */
+#no-cam{display:none;position:absolute;inset:0;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;background:var(--bg);
+  text-align:center;padding:32px 24px;}
+#no-cam .nc-icon{font-size:48px;opacity:.3;}
+#no-cam .nc-msg{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.09em;
+  text-transform:uppercase;color:var(--muted);line-height:1.9;max-width:280px;}
+#no-cam .nc-btn{margin-top:8px;padding:10px 22px;background:transparent;
+  border:1px solid var(--orange);color:var(--orange);font-family:'DM Mono',monospace;
+  font-size:11px;letter-spacing:0.12em;text-transform:uppercase;cursor:pointer;transition:all .2s;}
+#no-cam .nc-btn:hover{background:var(--orange);color:#000;}
+
+/* Scan toast */
+#scan-toast{position:absolute;bottom:0;left:0;right:0;
+  transform:translateY(105%);transition:transform .32s cubic-bezier(.16,1,.3,1);z-index:20;}
+#scan-toast.show{transform:translateY(0);}
+
+/* Result card */
+.result-card{margin:0 12px 12px;background:var(--card);border-radius:14px;overflow:hidden;position:relative;}
+.result-card-bar{height:4px;width:100%;}
+.result-card-bar.green{background:var(--green);}
+.result-card-bar.yellow{background:var(--yellow);}
+.result-card-bar.orange{background:var(--orange);}
+.result-card-bar.red{background:var(--red);}
+
+.result-card-inner{padding:16px;}
+.result-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;}
+.result-status-row{display:flex;align-items:center;gap:8px;}
+.result-icon{font-size:22px;line-height:1;}
+.result-status-text{display:flex;flex-direction:column;gap:2px;}
+.result-label{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.16em;text-transform:uppercase;font-weight:600;}
+.result-label.green{color:var(--green);}
+.result-label.yellow{color:var(--yellow);}
+.result-label.orange{color:var(--orange);}
+.result-label.red{color:var(--red);}
+.result-sublabel{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:0.08em;color:var(--muted);}
+.result-dismiss{background:transparent;border:none;color:var(--muted);font-size:18px;cursor:pointer;padding:0 2px;line-height:1;flex-shrink:0;}
+
+.result-name{font-size:20px;font-weight:700;margin-bottom:3px;}
+.result-event{font-size:13px;color:var(--muted);margin-bottom:10px;}
+.result-code{font-family:'DM Mono',monospace;font-size:10px;color:rgba(255,255,255,0.25);letter-spacing:0.06em;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);}
+
+/* Action button — single, full width, state-specific */
+.result-action{margin-top:14px;}
+.action-btn{width:100%;padding:14px;border:none;border-radius:10px;font-family:'DM Mono',monospace;
+  font-size:13px;letter-spacing:0.14em;text-transform:uppercase;font-weight:700;cursor:pointer;
+  transition:opacity .2s, transform .1s;display:flex;align-items:center;justify-content:center;gap:10px;}
+.action-btn:active{transform:scale(0.98);}
+.action-btn:disabled{opacity:.35;cursor:not-allowed;}
+.action-btn.do-checkin{background:var(--green);color:#000;}
+.action-btn.do-checkin:hover:not(:disabled){opacity:.88;}
+.action-btn.do-checkout{background:rgba(255,122,47,0.15);color:var(--orange);border:2px solid var(--orange);}
+.action-btn.do-checkout:hover:not(:disabled){background:var(--orange);color:#000;}
+.action-btn.no-action{background:rgba(255,51,51,0.1);color:var(--red);border:1px solid rgba(255,51,51,0.25);cursor:default;}
+.action-btn.no-entry{background:rgba(255,209,102,0.08);color:var(--yellow);border:1px solid rgba(255,209,102,0.3);cursor:default;}
+
+/* Check-in/out legend strip shown on scan panel */
+#ci-legend{display:flex;gap:0;flex-shrink:0;border-bottom:1px solid var(--border);background:var(--surface);}
+.ci-leg-item{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 4px;border-right:1px solid var(--border);}
+.ci-leg-item:last-child{border-right:none;}
+.ci-leg-icon{font-size:14px;line-height:1;}
+.ci-leg-text{display:flex;flex-direction:column;}
+.ci-leg-title{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:0.14em;text-transform:uppercase;font-weight:600;}
+.ci-leg-desc{font-family:'DM Mono',monospace;font-size:8px;letter-spacing:0.06em;color:var(--muted);margin-top:1px;}
+.ci-leg-item.is-in .ci-leg-title{color:var(--green);}
+.ci-leg-item.is-out .ci-leg-title{color:var(--orange);}
+.ci-leg-item.is-inv .ci-leg-title{color:var(--red);}
+
+.toast-actions{display:flex;gap:8px;margin-top:14px;}
+.toast-actions button{flex:1;padding:11px;font-family:'DM Mono',monospace;font-size:12px;
+  letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;}
+.btn-ci{background:var(--green);color:#000;border:2px solid var(--green);}
+.btn-ci:hover{opacity:.85;} .btn-ci:disabled{opacity:.3;cursor:not-allowed;}
+.btn-co{background:transparent;border:2px solid var(--orange);color:var(--orange);}
+.btn-co:hover{background:var(--orange);color:#000;} .btn-co:disabled{opacity:.3;cursor:not-allowed;}
+
+/* MANUAL PANEL */
+#panel-manual{padding:24px 20px;gap:16px;}
+.flabel{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.14em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.code-inp{width:100%;padding:14px 16px;background:var(--card);border:1px solid var(--border);
+  color:var(--text);font-family:'DM Mono',monospace;font-size:15px!important;
+  letter-spacing:0.06em;text-transform:uppercase;outline:none;border-radius:8px;transition:border-color .2s;}
+.code-inp:focus{border-color:var(--orange);}
+.code-inp::placeholder{color:var(--muted);text-transform:none;letter-spacing:0;}
+.verify-btn{width:100%;padding:14px;background:var(--orange);color:#000;border:none;
+  font-family:'DM Mono',monospace;font-size:12px;letter-spacing:0.16em;
+  text-transform:uppercase;font-weight:500;cursor:pointer;transition:opacity .2s;border-radius:8px;}
+.verify-btn:hover{opacity:.85;} .verify-btn:disabled{opacity:.4;cursor:not-allowed;}
+#manual-result{margin-top:4px;}
+
+/* GUESTS PANEL */
+#panel-guests{overflow:hidden;}
+.g-toolbar{padding:12px 16px;display:flex;gap:10px;align-items:center;
+  border-bottom:1px solid var(--border);flex-shrink:0;}
+.g-evsel{flex:1;padding:8px 12px;background:var(--card);border:1px solid var(--border);
+  color:var(--text);font-family:'DM Mono',monospace;font-size:11px;
+  letter-spacing:0.06em;outline:none;border-radius:6px;cursor:pointer;}
+.g-evsel:focus{border-color:var(--orange);}
+.g-evsel option{background:var(--bg);}
+.refresh-btn{padding:8px 14px;background:transparent;border:1px solid var(--border);
+  color:var(--muted);font-family:'DM Mono',monospace;font-size:10px;
+  letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;transition:all .2s;border-radius:6px;flex-shrink:0;}
+.refresh-btn:hover{border-color:var(--orange);color:var(--orange);}
+.g-stats{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;}
+.gst{flex:1;padding:12px 8px;text-align:center;border-right:1px solid var(--border);}
+.gst:last-child{border-right:none;}
+.gst-val{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:0.05em;line-height:1;}
+.gst-lbl{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:0.14em;
+  text-transform:uppercase;color:var(--muted);margin-top:3px;}
+.gst.si .gst-val{color:var(--green);} .gst.so .gst-val{color:var(--orange);} .gst.st .gst-val{color:var(--text);}
+.g-filters{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--border);flex-shrink:0;align-items:center;}
+.filt-btn{padding:5px 14px;background:transparent;border:1px solid var(--border);color:var(--muted);
+  font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;
+  cursor:pointer;transition:all .2s;border-radius:20px;}
+.filt-btn.active{border-color:var(--orange);color:var(--orange);background:rgba(255,122,47,.08);}
+.g-search{flex:1;padding:6px 12px;background:var(--card);border:1px solid var(--border);
+  color:var(--text);font-size:12px!important;outline:none;border-radius:20px;transition:border-color .2s;}
+.g-search:focus{border-color:var(--orange);}
+.g-search::placeholder{color:var(--muted);}
+#guests-list{flex:1;overflow-y:auto;padding:0;}
+#guests-list::-webkit-scrollbar{width:3px;}
+#guests-list::-webkit-scrollbar-thumb{background:var(--border);}
+.g-row{display:flex;align-items:center;gap:12px;padding:12px 16px;
+  border-bottom:1px solid rgba(255,255,255,.04);transition:background .15s;}
+.g-row:active{background:var(--surface);}
+.g-avatar{width:38px;height:38px;border-radius:50%;background:var(--surface);
+  border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+  font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--muted);flex-shrink:0;}
+.g-info{flex:1;min-width:0;}
+.g-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.g-event{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.g-code{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);margin-top:2px;}
+.g-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;}
+.g-badge{padding:3px 8px;border-radius:4px;font-family:'DM Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;}
+.g-badge.in{background:rgba(0,229,122,.12);color:var(--green);}
+.g-badge.out{background:rgba(255,122,47,.1);color:var(--orange);}
+.g-act{padding:4px 10px;border-radius:4px;font-family:'DM Mono',monospace;font-size:9px;
+  letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;transition:all .2s;border:1px solid;}
+.g-act.co{border-color:var(--orange);color:var(--orange);background:transparent;}
+.g-act.ci{border-color:var(--green);color:var(--green);background:transparent;}
+.g-act:hover{opacity:.7;}
+
+/* LOG PANEL */
+#panel-log{overflow:hidden;}
+.log-hdr{display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.log-cnt{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);}
+.clear-btn{padding:5px 12px;background:transparent;border:1px solid rgba(255,51,51,.3);
+  color:var(--red);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:0.1em;
+  text-transform:uppercase;cursor:pointer;transition:all .2s;border-radius:4px;}
+.clear-btn:hover{background:rgba(255,51,51,.1);}
+#log-list{flex:1;overflow-y:auto;}
+#log-list::-webkit-scrollbar{width:3px;}
+#log-list::-webkit-scrollbar-thumb{background:var(--border);}
+.log-row{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid rgba(255,255,255,.04);}
+.lpip{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.lpip.checkin{background:var(--green);} .lpip.checkout{background:var(--orange);}
+.lpip.invalid{background:var(--red);} .lpip.already{background:var(--yellow);} .lpip.expired{background:var(--yellow);}
+.lbody{flex:1;min-width:0;}
+.lname{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lsub{font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;margin-top:2px;}
+.lmeta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
+.ltype{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;}
+.ltype.checkin{color:var(--green);} .ltype.checkout{color:var(--orange);}
+.ltype.invalid{color:var(--red);} .ltype.already{color:var(--yellow);} .ltype.expired{color:var(--yellow);}
+.ltime{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);}
+
+/* STATS BAR */
+#statsbar{display:flex;flex-shrink:0;border-top:1px solid var(--border);background:var(--surface);}
+.sb-item{flex:1;padding:10px 4px;text-align:center;border-right:1px solid var(--border);}
+.sb-item:last-child{border-right:none;}
+.sb-val{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:0.05em;line-height:1;}
+.sb-item:nth-child(1) .sb-val{color:var(--green);} .sb-item:nth-child(2) .sb-val{color:var(--orange);}
+.sb-item:nth-child(3) .sb-val{color:var(--red);} .sb-item:nth-child(4) .sb-val{color:var(--yellow);}
+.sb-lbl{font-family:'DM Mono',monospace;font-size:8px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-top:2px;}
+
+/* SHARED */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;gap:12px;}
+.empty .ei{font-size:40px;opacity:.25;} .empty .et{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);}
+.loading{display:flex;align-items:center;justify-content:center;padding:40px;gap:10px;color:var(--muted);font-family:'DM Mono',monospace;font-size:11px;letter-spacing:0.1em;}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--orange);animation:sp .7s linear infinite;}
+@keyframes sp{to{transform:rotate(360deg);}}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:9999;opacity:0;transition:opacity .08s;}
+#flash.show{opacity:1;} #flash.green{background:rgba(0,229,122,.15);}
+#flash.red{background:rgba(255,51,51,.18);} #flash.yellow{background:rgba(255,209,102,.15);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="header">
+    <div class="logo">JAA<em>M</em></div>
+    <button id="flip-btn" onclick="flipCamera()">&#8635; Flip</button>
+  </div>
+
+  <div id="tabbar">
+    <button class="tab active" onclick="switchTab('scan',this)">&#128247; Scan</button>
+    <button class="tab" onclick="switchTab('manual',this)">&#9000; Manual</button>
+    <button class="tab" onclick="switchTab('guests',this)">&#10003; Guests</button>
+    <button class="tab" onclick="switchTab('log',this)">&#8801; Log</button>
+  </div>
+
+  <div id="content">
+
+    <!-- SCAN -->
+    <div id="panel-scan" class="panel active">
+      <!-- Legend: 3 possible results -->
+      <div id="ci-legend">
+        <div class="ci-leg-item is-in">
+          <div class="ci-leg-icon">🎟</div>
+          <div class="ci-leg-text">
+            <div class="ci-leg-title">Valid</div>
+            <div class="ci-leg-desc">Check them in</div>
+          </div>
+        </div>
+        <div class="ci-leg-item is-out">
+          <div class="ci-leg-icon">✔</div>
+          <div class="ci-leg-text">
+            <div class="ci-leg-title">Inside</div>
+            <div class="ci-leg-desc">Can check out</div>
+          </div>
+        </div>
+        <div class="ci-leg-item is-inv">
+          <div class="ci-leg-icon">✕</div>
+          <div class="ci-leg-text">
+            <div class="ci-leg-title">Invalid</div>
+            <div class="ci-leg-desc">No ticket found</div>
+          </div>
+        </div>
+      </div>
+      <div id="video-container">
+        <video id="cam-video" autoplay playsinline muted></video>
+        <div id="scan-overlay">
+          <div class="scan-dim" id="dim-t"></div>
+          <div class="scan-dim" id="dim-b"></div>
+          <div class="scan-dim" id="dim-l"></div>
+          <div class="scan-dim" id="dim-r"></div>
+          <div id="scan-frame">
+            <div class="fc tl"></div><div class="fc tr"></div>
+            <div class="fc bl"></div><div class="fc br"></div>
+            <div id="scan-line"></div>
+            <div class="scan-hint">Align QR code</div>
+          </div>
+        </div>
+        <div id="no-cam">
+          <div class="nc-icon">&#128247;</div>
+          <div class="nc-msg" id="no-cam-msg">Allow camera access to scan tickets</div>
+          <button class="nc-btn" onclick="switchTab('manual',document.querySelectorAll('.tab')[1])">Use Manual Entry &#8594;</button>
+        </div>
+        <div id="scan-toast"><div id="scan-toast-inner"></div></div>
+      </div>
+    </div>
+
+    <!-- MANUAL -->
+    <div id="panel-manual" class="panel">
+      <div style="padding:24px 20px;display:flex;flex-direction:column;gap:16px;">
+        <div>
+          <div class="flabel">Ticket Code</div>
+          <input id="manual-inp" class="code-inp" type="text" placeholder="e.g. JAAM-XXXX-XXXX"
+            autocomplete="off" autocorrect="off" spellcheck="false"
+            onkeydown="if(event.key==='Enter')manualVerify()">
+        </div>
+        <button id="manual-btn" class="verify-btn" onclick="manualVerify()">Verify Ticket</button>
+        <div id="manual-result"></div>
+      </div>
+    </div>
+
+    <!-- GUESTS -->
+    <div id="panel-guests" class="panel">
+      <div class="g-toolbar">
+        <select id="event-sel" class="g-evsel" onchange="filterGuests()">
+          <option value="">All Events</option>
+        </select>
+        <button class="refresh-btn" onclick="loadGuests()">&#8635; Refresh</button>
+      </div>
+      <div class="g-stats">
+        <div class="gst si"><div class="gst-val" id="gs-in">&#8212;</div><div class="gst-lbl">Inside</div></div>
+        <div class="gst so"><div class="gst-val" id="gs-out">&#8212;</div><div class="gst-lbl">Checked Out</div></div>
+        <div class="gst st"><div class="gst-val" id="gs-tot">&#8212;</div><div class="gst-lbl">Total</div></div>
+      </div>
+      <div class="g-filters">
+        <button class="filt-btn active" onclick="setFilter('in',this)">&#8595; In</button>
+        <button class="filt-btn" onclick="setFilter('out',this)">&#8593; Out</button>
+        <button class="filt-btn" onclick="setFilter('all',this)">All</button>
+        <input id="g-search" class="g-search" type="text" placeholder="Search…" oninput="renderGuests()">
+      </div>
+      <div id="guests-list"><div class="loading"><div class="spin"></div>&nbsp;Loading…</div></div>
+    </div>
+
+    <!-- LOG -->
+    <div id="panel-log" class="panel">
+      <div class="log-hdr">
+        <div class="log-cnt" id="log-cnt">0 scans</div>
+        <button class="clear-btn" onclick="clearLog()">Clear</button>
+      </div>
+      <div id="log-list"><div class="empty"><div class="ei">&#128203;</div><div class="et">No scans yet</div></div></div>
+    </div>
+
+  </div>
+
+  <div id="statsbar">
+    <div class="sb-item"><div class="sb-val" id="s-in">0</div><div class="sb-lbl">Check-Ins</div></div>
+    <div class="sb-item"><div class="sb-val" id="s-out">0</div><div class="sb-lbl">Check-Outs</div></div>
+    <div class="sb-item"><div class="sb-val" id="s-inv">0</div><div class="sb-lbl">Invalid</div></div>
+    <div class="sb-item"><div class="sb-val" id="s-dup">0</div><div class="sb-lbl">Duplicate</div></div>
+  </div>
+
+</div>
+<div id="flash"></div>
+
+<script>
+'use strict';
+
+// ── esc: escape HTML — defined first so every function below can safely use it
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+// ── Ticket expiry helper
+// Grace period: how many hours AFTER the event date/time a ticket is still valid
+var EXPIRY_GRACE_HOURS = 3;
+
+function isTicketExpired(booking) {
+  // Check booking-level expiry_at first, then fall back to event_date
+  var raw = (booking && booking.expiry_at) ||
+            (booking && booking.events && booking.events.event_date) || null;
+  if (!raw) return false; // no date = never expires
+  var expiry = new Date(raw);
+  if (isNaN(expiry.getTime())) return false;
+  // Add grace period
+  expiry = new Date(expiry.getTime() + EXPIRY_GRACE_HOURS * 3600 * 1000);
+  return Date.now() > expiry.getTime();
+}
+
+function formatExpiredTime(booking) {
+  var raw = (booking && booking.expiry_at) ||
+            (booking && booking.events && booking.events.event_date) || null;
+  if (!raw) return 'Unknown date';
+  var d = new Date(raw);
+  return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}) +
+         ' at ' + d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+}
+
+// ── Supabase
+// Disable auth session broadcasting to prevent DataCloneError in sandboxed/iframe contexts
+var db = null;
+try {
+  db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, detectSessionInUrl: false, autoRefreshToken: false }
+  });
+} catch(e) { console.warn('Supabase init failed:', e.message); }
+
+// ── State
+var stats = {in:0,out:0,inv:0,dup:0};
+var ticketState = {};
+var scanLog = [];
+var allGuests = [];
+var guestFilter = 'in';
+var lastCode = '', lastCodeAt = 0;
+var scanning = false, stream = null;
+var cameras = [], camIdx = 0;
+var rafId = null, scanCanvas = null, scanCtx = null;
+var activeTab = 'scan';
+
+// ── Tabs
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(function(b){b.classList.remove('active');});
+  document.querySelectorAll('.panel').forEach(function(p){p.classList.remove('active');});
+  btn.classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+  activeTab = name;
+  if (name === 'scan') {
+    startCamera();
+  } else {
+    stopCamera();
+    if (name === 'manual') setTimeout(function(){document.getElementById('manual-inp').focus();},150);
+    if (name === 'guests') loadGuests();
+  }
+}
+
+// ── Camera
+async function startCamera() {
+  if (scanning) return;
+  if (typeof jsQR === 'undefined') { showNoCam('jsQR failed to load. Check internet connection.'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showNoCam('Camera requires HTTPS. Serve this file over https:// or http://localhost'); return;
+  }
+  hideNoCam();
+
+  // Try simplest constraint first — avoids OverconstrainedError on desktops
+  var attempts = [
+    {video:true},
+    {video:{facingMode:'user'}},
+    {video:{facingMode:'environment'}},
+    {video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}}
+  ];
+  if (cameras.length && cameras[camIdx]) {
+    attempts.unshift({video:{deviceId:{exact:cameras[camIdx].deviceId}}});
+  }
+
+  for (var i = 0; i < attempts.length; i++) {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(attempts[i]);
+      console.log('[JAAM] Camera ok, attempt', i);
+      break;
+    } catch(e) {
+      console.warn('[JAAM] Attempt', i, 'failed:', e.name, e.message);
+      stream = null;
+      if (e.name === 'NotAllowedError') {
+        showNoCam('Camera permission denied.\nClick the camera icon in your address bar, choose Allow, then refresh.');
+        return;
+      }
+    }
+  }
+
+  if (!stream) { showNoCam('No camera found on this device.'); return; }
+
+  var video = document.getElementById('cam-video');
+  video.srcObject = stream;
+
+  await new Promise(function(resolve){
+    video.onloadedmetadata = resolve;
+    video.onerror = resolve;
+    setTimeout(resolve, 4000);
+  });
+
+  try { await video.play(); } catch(e) { console.warn('[JAAM] play() failed:', e.name); }
+  console.log('[JAAM] Video:', video.videoWidth+'x'+video.videoHeight);
+
+  // Enumerate after permission so labels are visible
+  try {
+    var devs = await navigator.mediaDevices.enumerateDevices();
+    cameras = devs.filter(function(d){return d.kind==='videoinput';});
+    if (cameras.length > 1) document.getElementById('flip-btn').style.display = '';
+    var ri = cameras.findIndex(function(c){return /back|rear|environment/i.test(c.label);});
+    if (ri >= 0) camIdx = ri;
+  } catch(e) {}
+
+  scanning = true;
+  scanCanvas = document.createElement('canvas');
+  scanCtx = scanCanvas.getContext('2d', {willReadFrequently:true});
+  rafId = requestAnimationFrame(tick);
+}
+
+function stopCamera() {
+  scanning = false;
+  if (rafId) {cancelAnimationFrame(rafId); rafId=null;}
+  if (stream) {stream.getTracks().forEach(function(t){t.stop();}); stream=null;}
+  document.getElementById('cam-video').srcObject = null;
+}
+
+async function flipCamera() {
+  if (!cameras.length) return;
+  camIdx = (camIdx+1) % cameras.length;
+  stopCamera(); scanning = false;
+  await startCamera();
+}
+
+function showNoCam(msg) {
+  document.getElementById('no-cam-msg').textContent = msg;
+  document.getElementById('no-cam').style.display = 'flex';
+}
+function hideNoCam() { document.getElementById('no-cam').style.display = 'none'; }
+
+// ── QR tick
+function tick() {
+  if (!scanning) return;
+  var v = document.getElementById('cam-video');
+  if (v.readyState === v.HAVE_ENOUGH_DATA && v.videoWidth > 0) {
+    scanCanvas.width = v.videoWidth; scanCanvas.height = v.videoHeight;
+    scanCtx.drawImage(v, 0, 0);
+    var img = scanCtx.getImageData(0,0,scanCanvas.width,scanCanvas.height);
+    var code = jsQR(img.data, img.width, img.height, {inversionAttempts:'dontInvert'});
+    if (code) {
+      var now = Date.now();
+      if (code.data !== lastCode || now - lastCodeAt > 3000) {
+        lastCode = code.data; lastCodeAt = now;
+        handleScan(code.data);
+      }
+    }
+  }
+  rafId = requestAnimationFrame(tick);
+}
+
+// ── Handle scan
+function handleScan(raw) {
+  var code = null, evName = '', holder = '';
+  try {
+    var o = JSON.parse(raw);
+    code = o.ticket || o.ticket_code || null;
+    evName = o.event || ''; holder = o.holder || '';
+  } catch(e) { code = raw.trim().toUpperCase(); }
+
+  if (!code) {
+    doFlash('red'); stats.inv++; updateStats();
+    showResult({ state:'invalid', name:'Unrecognised QR Code', event:raw.substring(0,60), code:'—', booking:null });
+    addLog('invalid','—',raw.substring(0,40),'Bad format');
+    return;
+  }
+  verifyAndShow(code, {holder:holder, evName:evName});
+}
+
+// ── Verify: look up ticket state, then show the correct result
+async function verifyAndShow(code, hints) {
+  if (!db) { simulateVerify(code, hints); return; }
+  try {
+    var res = await db.from('bookings')
+      .select('*, events(id,title,venue,event_date)')
+      .ilike('ticket_code', code).maybeSingle();
+
+    if (res.error) throw new Error(res.error.message || res.error.code || 'Query failed');
+
+    var b = res.data;
+    var name = (b && b.holder_name) || hints.holder || 'Guest';
+    var evtl = (b && b.events && b.events.title) || hints.evName || 'JAAM Event';
+
+    if (!b) {
+      // INVALID — no matching ticket
+      doFlash('red'); stats.inv++; updateStats();
+      showResult({ state:'invalid', name:'Ticket Not Found', event:'No booking matches this code', code:code, booking:null });
+      addLog('invalid', hints.holder||code, code, 'Not found');
+
+    } else if (isTicketExpired(b)) {
+      // EXPIRED — event date has passed
+      doFlash('red'); stats.inv++; updateStats();
+      showResult({ state:'expired', name:name, event:evtl, code:code, booking:b });
+      addLog('invalid', name, code, 'Ticket expired');
+
+    } else if (b.checked_in === true) {
+      // ALREADY INSIDE — offer checkout
+      doFlash('yellow'); stats.dup++; updateStats();
+      showResult({ state:'inside', name:name, event:evtl, code:code, booking:b });
+      addLog('already', name, code, 'Currently inside');
+
+    } else {
+      // VALID / RE-ENTRY — not currently inside, offer check-in
+      doFlash('green'); updateStats();
+      showResult({ state:'valid', name:name, event:evtl, code:code, booking:b });
+      addLog('checkin', name, code, b.checked_in_at ? 'Re-entry' : 'First entry');
+    }
+
+  } catch(e) {
+    var msg = (e&&e.message) ? e.message : String(e);
+    console.error('[JAAM] verify error:', msg);
+    doFlash('red'); stats.inv++; updateStats();
+    showResult({ state:'invalid', name:'DB Error', event:msg, code:code, booking:null });
+    addLog('invalid', code, code, msg);
+  }
+}
+
+function simulateVerify(code, hints) {
+  var isJAAM = /^JAAM-/i.test(code);
+  var localState = ticketState[code];
+  var name = hints.holder || 'Demo Guest';
+  var evtl = hints.evName || 'JAAM Event (Demo)';
+
+  if (!isJAAM) {
+    doFlash('red'); stats.inv++; updateStats();
+    showResult({ state:'invalid', name:'Ticket Not Found', event:'No booking matches this code', code:code, booking:null });
+    addLog('invalid', name, code, 'Not found');
+  } else if (localState === 'in') {
+    doFlash('yellow'); stats.dup++; updateStats();
+    showResult({ state:'inside', name:name, event:evtl, code:code, booking:null });
+    addLog('already', name, code, 'Currently inside');
+  } else {
+    doFlash('green'); updateStats();
+    showResult({ state:'valid', name:name, event:evtl, code:code, booking:null });
+    addLog('checkin', name, code, localState === 'out' ? 'Re-entry' : 'First entry');
+  }
+}
+
+// ── DB helpers
+async function dbCheckIn(code) {
+  if (!db) return false;
+  var r = await db.from('bookings')
+    .update({checked_in: true, checked_in_at: new Date().toISOString()})
+    .ilike('ticket_code', code)
+    .select();
+  if (r.error) {
+    console.error('[JAAM] checkin FAILED:', JSON.stringify(r.error));
+    showDbError('Check-in could not be saved: ' + (r.error.message || r.error.code));
+    return false;
+  }
+  if (!r.data || r.data.length === 0) {
+    console.error('[JAAM] checkin: update matched 0 rows — RLS may be blocking write');
+    showDbError('Check-in blocked: database permission denied (RLS). Enable UPDATE on bookings table for anon role in Supabase.');
+    return false;
+  }
+  console.log('[JAAM] checked_in=true saved for', code, '— rows updated:', r.data.length);
+  return true;
+}
+async function dbCheckOut(code) {
+  if (!db) return false;
+  var r = await db.from('bookings')
+    .update({checked_in: false, checked_out_at: new Date().toISOString()})
+    .ilike('ticket_code', code)
+    .select();
+  if (r.error) {
+    console.error('[JAAM] checkout FAILED:', JSON.stringify(r.error));
+    showDbError('Check-out could not be saved: ' + (r.error.message || r.error.code));
+    return false;
+  }
+  if (!r.data || r.data.length === 0) {
+    console.error('[JAAM] checkout: update matched 0 rows — RLS may be blocking write');
+    showDbError('Check-out blocked: database permission denied (RLS). Enable UPDATE on bookings table for anon role in Supabase.');
+    return false;
+  }
+  console.log('[JAAM] checked_in=false saved for', code, '— rows updated:', r.data.length);
+  return true;
+}
+
+// Show a visible DB error banner on screen
+function showDbError(msg) {
+  var el = document.getElementById('db-error-banner');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'db-error-banner';
+    el.style.cssText = 'position:fixed;top:52px;left:0;right:0;z-index:9999;background:#3a0000;border-bottom:2px solid #ff3333;color:#ff6666;font-family:DM Mono,monospace;font-size:11px;letter-spacing:0.06em;padding:12px 16px;line-height:1.8;display:flex;align-items:flex-start;gap:12px;';
+    el.innerHTML = '<div style="flex:1"><span id="db-error-msg"></span><div id="db-error-hint" style="margin-top:8px;padding:10px;background:rgba(0,0,0,0.4);border-radius:6px;font-size:10px;color:#ffaaaa;display:none;"></div></div><button onclick="this.parentElement.parentElement.remove()" style="background:none;border:none;color:#ff6666;cursor:pointer;font-size:16px;flex-shrink:0;margin-top:-2px;">✕</button>';
+    document.body.appendChild(el);
+  }
+  document.getElementById('db-error-msg').textContent = '⚠ ' + msg;
+
+  // If it's a missing column error, show the SQL fix
+  if (msg.indexOf("checked_in") !== -1 || msg.indexOf("column") !== -1 || msg.indexOf("schema") !== -1) {
+    var hint = document.getElementById('db-error-hint');
+    hint.style.display = 'block';
+    hint.innerHTML =
+      '<strong style="color:#ffcc00;">FIX: Run this SQL in Supabase → SQL Editor:</strong><br><br>' +
+      '<code style="color:#88ffcc;background:rgba(0,0,0,0.5);padding:8px;display:block;border-radius:4px;white-space:pre;">' +
+      'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checked_in BOOLEAN DEFAULT FALSE;\n' +
+      'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;\n' +
+      'ALTER TABLE bookings ADD COLUMN IF NOT EXISTS checked_out_at TIMESTAMPTZ;' +
+      '</code>';
+  }
+}
+
+// ── Show Result Card
+// 3 states: 'valid' (check-in button), 'inside' (check-out button), 'invalid' (no button)
+function showResult(r) {
+  var bId = 'bd-' + Date.now();
+  var barColor, iconHtml, labelText, sublabelText, actionHtml;
+
+  if (r.state === 'valid') {
+    barColor = 'green'; iconHtml = '✓'; labelText = 'Valid Ticket';
+    sublabelText = (r.booking && r.booking.checked_in_at) ? 'Re-entering the event' : 'First time entry — ready to check in';
+    actionHtml =
+      '<scr'+'ipt type="application/json" id="'+bId+'">'+JSON.stringify(r.booking||null)+'<\/scr'+'ipt>'+
+      '<div class="result-action">'+
+        '<button class="action-btn do-checkin" data-act="ci" data-code="'+esc(r.code)+'" data-bid="'+bId+'">'+
+          '&#8595; &nbsp; CHECK IN — Confirm Entry'+
+        '</button>'+
+      '</div>';
+
+  } else if (r.state === 'inside') {
+    barColor = 'orange'; iconHtml = '●'; labelText = 'Currently Inside';
+    sublabelText = 'Guest is already in the venue — tap below to check them out';
+    actionHtml =
+      '<scr'+'ipt type="application/json" id="'+bId+'">'+JSON.stringify(r.booking||null)+'<\/scr'+'ipt>'+
+      '<div class="result-action">'+
+        '<button class="action-btn do-checkout" data-act="co" data-code="'+esc(r.code)+'" data-bid="'+bId+'">'+
+          '&#8593; &nbsp; CHECK OUT — Confirm Exit'+
+        '</button>'+
+      '</div>';
+
+  } else if (r.state === 'expired') {
+    barColor = 'yellow'; iconHtml = '⏰'; labelText = 'Ticket Expired';
+    sublabelText = 'Event ended ' + formatExpiredTime(r.booking) + ' · Entry not permitted';
+    actionHtml = '<div class="result-action"><button class="action-btn no-entry" disabled>&#8856; &nbsp; Ticket validity has passed</button></div>';
+
+  } else {
+    barColor = 'red'; iconHtml = '✕'; labelText = 'Invalid Ticket';
+    sublabelText = 'No matching booking found in the system';
+    actionHtml = '<div class="result-action"><button class="action-btn no-action" disabled>&#8856; Ticket not recognised</button></div>';
+  }
+
+  document.getElementById('scan-toast-inner').innerHTML =
+    '<div class="result-card">'+
+      '<div class="result-card-bar '+barColor+'"></div>'+
+      '<div class="result-card-inner">'+
+        '<div class="result-header">'+
+          '<div class="result-status-row">'+
+            '<div class="result-icon">'+iconHtml+'</div>'+
+            '<div class="result-status-text">'+
+              '<div class="result-label '+barColor+'">'+labelText+'</div>'+
+              '<div class="result-sublabel">'+esc(sublabelText)+'</div>'+
+            '</div>'+
+          '</div>'+
+          '<button class="result-dismiss" onclick="dismissToast(this)">&#x2715;</button>'+
+        '</div>'+
+        '<div class="result-name">'+esc(r.name)+'</div>'+
+        '<div class="result-event">'+esc(r.event)+'</div>'+
+        actionHtml+
+        '<div class="result-code">'+esc(r.code)+'</div>'+
+      '</div>'+
+    '</div>';
+
+  document.getElementById('scan-toast').classList.add('show');
+}
+
+function dismissToast(btn) {
+  btn.closest('#scan-toast').classList.remove('show');
+  lastCode = '';
+}
+
+// ── Manual Entry
+function manualVerify() {
+  var code = document.getElementById('manual-inp').value.trim().toUpperCase();
+  if (!code) return;
+  var btn = document.getElementById('manual-btn');
+  btn.disabled = true; btn.textContent = 'Verifying…';
+  document.getElementById('manual-result').innerHTML = '<div class="loading"><div class="spin"></div>&nbsp;Looking up ticket…</div>';
+  runManualVerify(code).finally(function(){
+    btn.disabled = false; btn.textContent = 'Verify Ticket'; lastCode = '';
+  });
+}
+
+async function runManualVerify(code) {
+  if (!db) { simulateManual(code); return; }
+  try {
+    var res = await db.from('bookings')
+      .select('*, events(id,title,venue,event_date)')
+      .ilike('ticket_code', code).maybeSingle();
+    if (res.error) throw new Error(res.error.message || 'Query failed');
+
+    var b = res.data;
+    var el = document.getElementById('manual-result');
+
+    if (!b) {
+      doFlash('red'); stats.inv++; updateStats();
+      el.innerHTML = mkResultBlock({ state:'invalid', name:'Ticket Not Found', event:'No matching booking in the system', code:code, booking:null });
+      addLog('invalid', code, code, 'Not found');
+    } else {
+      var name = b.holder_name || 'Guest';
+      var evtl = (b.events && b.events.title) || 'JAAM Event';
+      if (isTicketExpired(b)) {
+        doFlash('red'); stats.inv++; updateStats();
+        el.innerHTML = mkResultBlock({ state:'expired', name:name, event:evtl, code:code, booking:b });
+        addLog('invalid', name, code, 'Ticket expired');
+      } else if (b.checked_in === true) {
+        doFlash('yellow'); stats.dup++; updateStats();
+        el.innerHTML = mkResultBlock({ state:'inside', name:name, event:evtl, code:code, booking:b });
+        addLog('already', name, code, 'Currently inside');
+      } else {
+        doFlash('green'); updateStats();
+        el.innerHTML = mkResultBlock({ state:'valid', name:name, event:evtl, code:code, booking:b });
+        addLog('checkin', name, code, b.checked_in_at ? 'Re-entry' : 'First entry');
+      }
+    }
+  } catch(e) {
+    var msg = (e&&e.message) ? e.message : String(e);
+    document.getElementById('manual-result').innerHTML = mkResultBlock({ state:'invalid', name:'Error', event:msg, code:code, booking:null });
+  }
+}
+
+function simulateManual(code) {
+  var isJAAM = /^JAAM-/i.test(code);
+  var localState = ticketState[code];
+  var el = document.getElementById('manual-result');
+  if (!isJAAM) {
+    doFlash('red'); stats.inv++; updateStats();
+    el.innerHTML = mkResultBlock({ state:'invalid', name:'Ticket Not Found', event:'No matching booking found', code:code, booking:null });
+    addLog('invalid', code, code, 'Not found');
+  } else if (localState === 'in') {
+    doFlash('yellow'); stats.dup++; updateStats();
+    el.innerHTML = mkResultBlock({ state:'inside', name:'Demo Guest', event:'JAAM Event (Demo)', code:code, booking:null });
+    addLog('already', 'Demo Guest', code, 'Currently inside');
+  } else {
+    doFlash('green'); updateStats();
+    el.innerHTML = mkResultBlock({ state:'valid', name:'Demo Guest', event:'JAAM Event (Demo)', code:code, booking:null });
+    addLog('checkin', 'Demo Guest', code, 'First entry');
+  }
+}
+
+// Inline result block for manual tab
+function mkResultBlock(r) {
+  var bId = 'bd-m-' + Date.now();
+  var barColor, iconHtml, labelText, sublabelText, actionHtml;
+
+  if (r.state === 'valid') {
+    barColor = 'green'; iconHtml = '✓'; labelText = 'Valid Ticket';
+    sublabelText = (r.booking && r.booking.checked_in_at) ? 'Re-entering the event' : 'First time entry';
+    actionHtml =
+      '<scr'+'ipt type="application/json" id="'+bId+'">'+JSON.stringify(r.booking||null)+'<\/scr'+'ipt>'+
+      '<div class="result-action">'+
+        '<button class="action-btn do-checkin" data-act="ci" data-code="'+esc(r.code)+'" data-bid="'+bId+'">&#8595; &nbsp; CHECK IN — Confirm Entry</button>'+
+      '</div>';
+  } else if (r.state === 'inside') {
+    barColor = 'orange'; iconHtml = '●'; labelText = 'Currently Inside';
+    sublabelText = 'Guest is in the venue — confirm checkout below';
+    actionHtml =
+      '<scr'+'ipt type="application/json" id="'+bId+'">'+JSON.stringify(r.booking||null)+'<\/scr'+'ipt>'+
+      '<div class="result-action">'+
+        '<button class="action-btn do-checkout" data-act="co" data-code="'+esc(r.code)+'" data-bid="'+bId+'">&#8593; &nbsp; CHECK OUT — Confirm Exit</button>'+
+      '</div>';
+  } else if (r.state === 'expired') {
+    barColor = 'yellow'; iconHtml = '⏰'; labelText = 'Ticket Expired';
+    sublabelText = 'Event ended ' + formatExpiredTime(r.booking) + ' · Entry not permitted';
+    actionHtml = '<div class="result-action"><button class="action-btn no-entry" disabled>&#8856; &nbsp; Ticket validity has passed</button></div>';
+
+  } else {
+    barColor = 'red'; iconHtml = '✕'; labelText = 'Invalid Ticket';
+    sublabelText = 'No matching booking found';
+    actionHtml = '<div class="result-action"><button class="action-btn no-action" disabled>&#8856; Ticket not recognised</button></div>';
+  }
+
+  return '<div class="result-card" style="margin:0;border-radius:10px;">'+
+    '<div class="result-card-bar '+barColor+'"></div>'+
+    '<div class="result-card-inner">'+
+      '<div class="result-header">'+
+        '<div class="result-status-row">'+
+          '<div class="result-icon">'+iconHtml+'</div>'+
+          '<div class="result-status-text">'+
+            '<div class="result-label '+barColor+'">'+labelText+'</div>'+
+            '<div class="result-sublabel">'+esc(sublabelText)+'</div>'+
+          '</div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="result-name">'+esc(r.name)+'</div>'+
+      '<div class="result-event">'+esc(r.event)+'</div>'+
+      actionHtml+
+      '<div class="result-code">'+esc(r.code)+'</div>'+
+    '</div>'+
+  '</div>';
+}
+
+// ── Guests
+async function loadGuests() {
+  var list = document.getElementById('guests-list');
+  list.innerHTML = '<div class="loading"><div class="spin"></div>&nbsp;Loading…</div>';
+  if (!db) { list.innerHTML = '<div class="empty"><div class="ei">&#9888;&#65039;</div><div class="et">No database connection</div></div>'; return; }
+  try {
+    var res = await db.from('bookings')
+      .select('*, events(id,title,venue,event_date)')
+      .order('created_at',{ascending:false});
+    if (res.error) throw new Error(res.error.message||'Query failed');
+    allGuests = res.data||[];
+    populateEvFilter(); updateGuestStats(); renderGuests();
+  } catch(e) {
+    var msg = (e&&e.message)?e.message:String(e);
+    console.error('[JAAM] loadGuests:',msg);
+    list.innerHTML = '<div class="empty"><div class="ei">&#9888;&#65039;</div><div class="et">'+esc(msg)+'</div></div>';
+  }
+}
+
+function populateEvFilter() {
+  var sel = document.getElementById('event-sel'), prev = sel.value, seen = {}, evs = [];
+  allGuests.forEach(function(b){
+    var id = b.event_id||'';
+    if (id && !seen[id]) { seen[id]=true; evs.push({id:id,title:(b.events&&b.events.title)||'Event #'+id}); }
+  });
+  sel.innerHTML = '<option value="">All Events</option>';
+  evs.forEach(function(e){ var o=document.createElement('option'); o.value=e.id; o.textContent=e.title; if(String(e.id)===prev)o.selected=true; sel.appendChild(o); });
+}
+
+function updateGuestStats() {
+  var evId = document.getElementById('event-sel').value;
+  var rows = evId ? allGuests.filter(function(b){return String(b.event_id)===evId;}) : allGuests;
+  document.getElementById('gs-in').textContent  = rows.filter(function(b){return b.checked_in===true;}).length;
+  document.getElementById('gs-out').textContent = rows.filter(function(b){return b.checked_in!==true;}).length;
+  document.getElementById('gs-tot').textContent = rows.length;
+}
+
+function filterGuests(){updateGuestStats();renderGuests();}
+function setFilter(f,btn){
+  guestFilter=f;
+  document.querySelectorAll('.filt-btn').forEach(function(b){b.classList.remove('active');});
+  btn.classList.add('active'); renderGuests();
+}
+
+function renderGuests() {
+  var list = document.getElementById('guests-list');
+  var evId = document.getElementById('event-sel').value;
+  var q    = (document.getElementById('g-search').value||'').toLowerCase().trim();
+  var rows = evId ? allGuests.filter(function(b){return String(b.event_id)===evId;}) : allGuests;
+  if (guestFilter==='in')  rows = rows.filter(function(b){return b.checked_in===true;});
+  if (guestFilter==='out') rows = rows.filter(function(b){return b.checked_in!==true;});
+  if (q) rows = rows.filter(function(b){
+    return (b.holder_name||'').toLowerCase().includes(q)||
+           (b.holder_email||'').toLowerCase().includes(q)||
+           (b.ticket_code||'').toLowerCase().includes(q);
+  });
+  if (!rows.length) {
+    var m = guestFilter==='in'?'No guests currently inside':guestFilter==='out'?'No checked-out guests':'No bookings found';
+    list.innerHTML = '<div class="empty"><div class="ei">&#127967;</div><div class="et">'+m+'</div></div>';
+    return;
+  }
+  list.innerHTML = rows.map(function(b){
+    var ev=b.events||{}, isIn=b.checked_in===true, name=b.holder_name||'Unknown';
+    var code=b.ticket_code||'—', evtl=ev.title||'—', init=(name.trim()[0]||'?').toUpperCase();
+    var bId='bg-'+(b.id||Date.now()+Math.random());
+    return '<scr'+'ipt type="application/json" id="'+bId+'">'+JSON.stringify(b)+'<\/scr'+'ipt>'+
+      '<div class="g-row">'+
+        '<div class="g-avatar">'+esc(init)+'</div>'+
+        '<div class="g-info">'+
+          '<div class="g-name">'+esc(name)+'</div>'+
+          '<div class="g-event">'+esc(evtl)+'</div>'+
+          '<div class="g-code">'+esc(code)+'</div>'+
+        '</div>'+
+        '<div class="g-right">'+
+          '<div class="g-badge '+(isIn?'in':'out')+'">'+(isIn?'&#8595; Inside':'&#8593; Out')+'</div>'+
+          (isIn
+            ? '<button class="g-act co" data-act="co" data-code="'+esc(code)+'" data-bid="'+bId+'">&#8593; Check Out</button>'
+            : '<button class="g-act ci" data-act="ci" data-code="'+esc(code)+'" data-bid="'+bId+'">&#8595; Check In</button>'
+          )+
+        '</div>'+
+      '</div>';
+  }).join('');
+}
+
+// ── Delegated click handler for CHECK IN / CHECK OUT buttons
+document.addEventListener('click', function(e){
+  var btn = e.target.closest('[data-act]');
+  if (!btn || btn.disabled) return;
+  var act = btn.dataset.act, code = btn.dataset.code;
+  var bEl = btn.dataset.bid ? document.getElementById(btn.dataset.bid) : null;
+  var booking = null; try{ if(bEl) booking = JSON.parse(bEl.textContent); }catch(ex){}
+  var name = booking ? (booking.holder_name || code) : code;
+
+  if (act === 'ci') {
+    // Guard: already marked in-memory as checked in → block duplicate
+    if (ticketState[code] === 'in') {
+      btn.textContent = 'Already checked in'; return;
+    }
+    ticketState[code] = 'in'; stats.in++;
+    doFlash('green'); addLog('checkin', name, code, 'Checked in'); updateStats();
+    btn.disabled = true; btn.textContent = '⏳  Saving…';
+    dbCheckIn(code).then(function(ok) {
+      btn.textContent = ok ? '✓  Checked In' : '⚠  Save Failed — See Console';
+      loadGuests();
+    });
+  }
+
+  if (act === 'co') {
+    // Guard: already marked out → block duplicate
+    if (ticketState[code] === 'out') {
+      btn.textContent = 'Already checked out'; return;
+    }
+    ticketState[code] = 'out'; stats.out++;
+    doFlash('red'); addLog('checkout', name, code, 'Checked out'); updateStats();
+    btn.disabled = true; btn.textContent = '⏳  Saving…';
+    lastCode = '';
+    dbCheckOut(code).then(function(ok) {
+      btn.textContent = ok ? '✓  Checked Out' : '⚠  Save Failed — See Console';
+      loadGuests();
+    });
+  }
+});
+
+
+// ── Flash screen
+function doFlash(c) {
+  var el = document.getElementById('flash');
+  el.className = c + ' show';
+  setTimeout(function(){ el.className = c; }, 120);
+  try{ if(navigator.vibrate) navigator.vibrate(c==='green'?[50]:[50,30,50]); }catch(e){}
+}
+
+// ── Scan log
+function addLog(type, name, code, note) {
+  var t = new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  scanLog.unshift({type:type, name:name, code:code, note:note||'', time:t});
+  renderLog();
+}
+function renderLog() {
+  var list = document.getElementById('log-list');
+  document.getElementById('log-cnt').textContent = scanLog.length + ' scan' + (scanLog.length!==1?'s':'');
+  if (!scanLog.length) { list.innerHTML='<div class="empty"><div class="ei">&#128203;</div><div class="et">No scans yet</div></div>'; return; }
+  var L = {checkin:'&#8595; IN', checkout:'&#8593; OUT', invalid:'&#x2715; INVALID', already:'&#9888; DUP', expired:'&#9203; EXPIRED'};
+  list.innerHTML = scanLog.map(function(e){
+    return '<div class="log-row">'+
+      '<div class="lpip '+e.type+'"></div>'+
+      '<div class="lbody"><div class="lname">'+esc(e.name)+'</div><div class="lsub">'+esc(e.code)+(e.note?' &middot; '+esc(e.note):'')+'</div></div>'+
+      '<div class="lmeta"><div class="ltype '+e.type+'">'+(L[e.type]||e.type)+'</div><div class="ltime">'+e.time+'</div></div>'+
+    '</div>';
+  }).join('');
+}
+function clearLog() {
+  if(!confirm('Clear all logs and reset stats?')) return;
+  scanLog=[]; stats={in:0,out:0,inv:0,dup:0}; ticketState={};
+  renderLog(); updateStats();
+}
+
+// ── Stats bar
+function updateStats() {
+  document.getElementById('s-in').textContent  = stats.in;
+  document.getElementById('s-out').textContent = stats.out;
+  document.getElementById('s-inv').textContent = stats.inv;
+  document.getElementById('s-dup').textContent = stats.dup;
+}
+
+// ── Init
+window.addEventListener('DOMContentLoaded', async function(){
+  if (db) {
+    try {
+      var probe = await db.from('bookings').select('*').limit(1);
+      if (probe.data && probe.data.length > 0) {
+        console.log('[JAAM] bookings columns:', Object.keys(probe.data[0]).join(', '));
+      } else if (probe.error) {
+        console.warn('[JAAM] schema probe error:', probe.error.message);
+      }
+    } catch(e) { console.warn('[JAAM] schema probe exception:', e.message); }
+  }
+  startCamera();
+  loadGuests();
+});
+/* Double-tap zoom prevention removed — it was blocking all button clicks on touch devices */
+</script>
+</body>
+</html>

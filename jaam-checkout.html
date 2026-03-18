@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Checkout</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,500;0,600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+/* ── Global mobile base ── */
+html { -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+input, select, textarea, button { font-size: 16px !important; } /* prevent iOS zoom on focus */
+@media (max-width: 600px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --black: #0a0a0a;
+  --deep: #0f0f13;
+  --surface: #141418;
+  --panel: #1a1a20;
+  --electric: #FF7A2F;
+  --red: #FF2200;
+  --orange: #FF8C00;
+  --white: #ffffff;
+  --muted: #b8b8cc;
+  --border: rgba(240,240,240,0.15);
+  --success: #00e57a;
+  --error: #ff4455;
+}
+
+body {
+  background: var(--black);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  font-weight: 400;
+  min-height: 100vh;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+  pointer-events: none;
+  z-index: 999;
+}
+
+/* ── NAV ── */
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 48px;
+  background: rgba(10,10,10,0.97);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+nav::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+
+.nav-logo { text-decoration: none; display: flex; align-items: center; }
+
+.nav-back {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nav-back:hover { color: var(--electric); }
+
+/* ── STEPS ── */
+.steps-bar {
+  padding: 0 80px;
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 0;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 24px 16px 0;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  position: relative;
+}
+
+.step::after {
+  content: '→';
+  margin-left: 24px;
+  color: var(--border);
+}
+.step:last-child::after { display: none; }
+
+.step.active { color: var(--electric); }
+.step.done { color: var(--success); }
+
+.step-num {
+  width: 24px; height: 24px;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.step.active .step-num { border-color: var(--electric); color: var(--electric); }
+.step.done .step-num { border-color: var(--success); background: rgba(0,229,122,0.1); color: var(--success); }
+
+/* ── LAYOUT ── */
+.checkout-layout {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 0;
+  min-height: calc(100vh - 130px);
+}
+
+/* ── LEFT PANEL ── */
+.checkout-main {
+  padding: 48px 60px;
+  border-right: 1px solid var(--border);
+}
+
+.section-eyebrow {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.section-eyebrow::before { content: '//'; color: var(--red); }
+
+.section-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 40px;
+  letter-spacing: 0.05em;
+  margin-bottom: 32px;
+}
+
+/* ── FORM ── */
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.form-group { margin-bottom: 16px; }
+
+label {
+  display: block;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="tel"],
+select {
+  width: 100%;
+  background: var(--deep);
+  border: 1px solid var(--border);
+  border-bottom: 1px solid rgba(240,240,240,0.2);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  font-size: 15px;
+  padding: 14px 16px;
+  outline: none;
+  transition: border-color 0.2s;
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input:focus, select:focus {
+  border-color: rgba(255,122,47,0.4);
+  border-bottom-color: var(--electric);
+}
+
+input::placeholder { color: rgba(255,255,255,0.3); }
+
+.form-divider {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 32px 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.form-divider::before, .form-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* Payment methods */
+.payment-methods {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.pay-method {
+  flex: 1;
+  min-width: 120px;
+  padding: 14px 16px;
+  background: var(--deep);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.pay-method:hover { border-color: var(--electric); color: var(--white); }
+.pay-method.selected { border-color: var(--electric); background: rgba(255,122,47,0.06); color: var(--electric); }
+
+.pay-icon { font-size: 20px; }
+
+.card-fields { display: none; }
+.card-fields.show { display: block; }
+
+.card-number-wrap { position: relative; }
+.card-brand {
+  position: absolute;
+  right: 14px; top: 50%;
+  transform: translateY(-50%);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+/* Alert */
+.alert {
+  padding: 14px 18px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+  margin-bottom: 20px;
+  display: none;
+}
+.alert.show { display: block; }
+.alert.error { background: rgba(255,68,85,0.08); border: 1px solid rgba(255,68,85,0.3); color: #ff6677; }
+.alert.success { background: rgba(0,229,122,0.06); border: 1px solid rgba(0,229,122,0.25); color: var(--success); }
+
+/* Submit */
+.submit-btn {
+  width: 100%;
+  background: var(--electric);
+  color: var(--black);
+  border: none;
+  padding: 18px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 26px;
+  letter-spacing: 0.15em;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  clip-path: polygon(10px 0%, 100% 0%, calc(100% - 10px) 100%, 0% 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 32px;
+}
+.submit-btn:hover:not(:disabled) { background: #fff; transform: translateY(-1px); }
+.submit-btn:disabled { opacity: 0.4; cursor: not-allowed; clip-path: none; }
+.submit-btn.free-btn { background: var(--success); }
+
+.spinner {
+  width: 18px; height: 18px;
+  border: 2px solid rgba(0,0,0,0.3);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+.submit-btn.loading .spinner { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.secure-note {
+  text-align: center;
+  margin-top: 16px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgba(255,255,255,0.25);
+}
+
+/* ── RIGHT SIDEBAR ── */
+.checkout-sidebar {
+  background: var(--deep);
+  padding: 48px 36px;
+  position: sticky;
+  top: 130px;
+  align-self: start;
+}
+
+.sidebar-eyebrow {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 20px;
+}
+
+.sidebar-event-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 28px;
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.sidebar-event-meta {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.sidebar-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 24px 0;
+}
+
+.sidebar-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.sidebar-line span:last-child { color: var(--white); font-weight: 500; }
+
+.sidebar-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-total-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sidebar-total-amount {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 36px;
+  letter-spacing: 0.05em;
+  color: var(--electric);
+  line-height: 1;
+}
+
+.sidebar-total-amount.free { color: var(--success); }
+
+/* ── TICKET / CONFIRMATION ── */
+.confirmation-view { display: none; }
+.confirmation-view.show { display: block; }
+.checkout-form { }
+.checkout-form.hidden { display: none; }
+
+/* ── TICKET CARD — redesigned ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0,229,122,0.4); }
+  50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(0,229,122,0); }
+}
+
+.ticket-card {
+  background: #111115;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 32px;
+  animation: fadeUp 0.6s cubic-bezier(0.22,1,0.36,1) both;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,122,47,0.08);
+}
+
+/* Ticket banner image */
+.ticket-banner {
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  display: block;
+  filter: brightness(0.85);
+}
+.ticket-banner-placeholder {
+  width: 100%;
+  height: 100px;
+  background: linear-gradient(135deg, #1a1a20 0%, #0f0f13 50%, #1a1020 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid rgba(255,122,47,0.15);
+}
+.ticket-banner-placeholder-inner {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 64px;
+  letter-spacing: 8px;
+  color: rgba(255,122,47,0.08);
+  user-select: none;
+}
+
+/* Orange top accent line */
+.ticket-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--red) 0%, var(--electric) 50%, var(--orange) 100%);
+  z-index: 2;
+}
+
+/* Perforated divider */
+.ticket-perforation {
+  position: relative;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, rgba(255,255,255,0.15) 0px, rgba(255,255,255,0.15) 8px, transparent 8px, transparent 14px);
+  margin: 0;
+}
+.ticket-perforation::before,
+.ticket-perforation::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px; height: 20px;
+  background: #0a0a0a;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.ticket-perforation::before { left: -10px; }
+.ticket-perforation::after  { right: -10px; }
+
+/* Top section */
+.ticket-top {
+  padding: 22px 28px 20px;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  position: relative;
+}
+
+.ticket-logo { flex-shrink: 0; }
+
+.ticket-info { flex: 1; min-width: 0; }
+
+.ticket-event-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 32px;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  margin-bottom: 8px;
+  color: var(--white);
+}
+
+.ticket-meta {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ticket-holder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--electric);
+  font-weight: 500;
+  margin-top: 10px;
+  font-family: 'Share Tech Mono', monospace;
+  letter-spacing: 0.06em;
+}
+
+.ticket-seq {
+  position: absolute;
+  top: 22px; right: 28px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 40px;
+  color: rgba(255,255,255,0.06);
+  line-height: 1;
+  user-select: none;
+}
+
+/* Bottom stub */
+.ticket-bottom {
+  padding: 20px 28px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 24px;
+  align-items: center;
+  background: rgba(0,0,0,0.2);
+}
+
+.ticket-qr {
+  flex-shrink: 0;
+  background: white;
+  padding: 10px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 4px rgba(255,255,255,0.05);
+}
+.ticket-qr canvas { display: block; }
+
+.ticket-details { flex: 1; }
+
+.ticket-id {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 20px;
+  letter-spacing: 0.15em;
+  color: var(--electric);
+  margin-bottom: 10px;
+}
+
+.ticket-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 20px;
+}
+
+.ticket-field { }
+
+.ticket-field-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.3);
+  margin-bottom: 3px;
+}
+
+.ticket-field-value {
+  font-size: 12px;
+  color: var(--white);
+  font-weight: 500;
+}
+
+.ticket-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--success);
+  margin-top: 12px;
+  padding: 6px 10px;
+  border: 1px solid rgba(0,229,122,0.25);
+  background: rgba(0,229,122,0.05);
+}
+
+.ticket-status-dot {
+  width: 7px; height: 7px;
+  background: var(--success);
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+  flex-shrink: 0;
+}
+
+@media (max-width: 480px) {
+  .ticket-bottom { grid-template-columns: 1fr; }
+  .ticket-qr { width: fit-content; }
+  .ticket-fields { grid-template-columns: 1fr; }
+}
+
+.conf-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.conf-btn {
+  flex: 1;
+  padding: 14px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+}
+
+.conf-btn.primary { background: var(--electric); color: var(--black); }
+.conf-btn.primary:hover { background: #fff; }
+.conf-btn.secondary { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+.conf-btn.secondary:hover { border-color: var(--white); color: var(--white); }
+
+/* ── PAYMENT METHOD CARDS ── */
+.pay-methods-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.pay-card {
+  padding: 18px 14px;
+  background: var(--deep);
+  border: 2px solid var(--border);
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  border-radius: 2px;
+}
+.pay-card:hover { border-color: rgba(255,122,47,0.5); }
+.pay-card.selected { border-color: var(--electric); background: rgba(255,122,47,0.06); }
+.pay-card-icon { font-size: 28px; line-height: 1; }
+.pay-card-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+.pay-card.selected .pay-card-label { color: var(--electric); }
+.pay-card-desc {
+  font-size: 11px;
+  color: rgba(255,255,255,0.3);
+  line-height: 1.4;
+}
+
+.pay-instructions {
+  display: none;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--electric);
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  border-radius: 0 2px 2px 0;
+}
+.pay-instructions.show { display: block; }
+.pay-instructions-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 12px;
+}
+.pay-instructions-body {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+.pay-instructions-body strong { color: var(--white); font-weight: 600; }
+.pay-instructions-body .ref-note {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: rgba(255,122,47,0.07);
+  border: 1px solid rgba(255,122,47,0.2);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--electric);
+}
+
+.pay-ref-input {
+  margin-top: 14px;
+}
+.pay-ref-input label {
+  color: var(--electric);
+}
+
+/* ── INVOICE ── */
+.invoice-wrap {
+  margin-top: 32px;
+  border: 1px solid var(--border);
+  background: var(--deep);
+}
+.invoice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 24px 28px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.invoice-brand {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 32px;
+  letter-spacing: 0.1em;
+  color: var(--electric);
+}
+.invoice-brand span { color: var(--white); }
+.invoice-meta-right {
+  text-align: right;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  line-height: 2;
+}
+.invoice-meta-right strong { color: var(--white); }
+.invoice-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.invoice-parties {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--border);
+}
+.invoice-party-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.invoice-party-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--white);
+  margin-bottom: 2px;
+}
+.invoice-party-detail {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.invoice-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.invoice-table th {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 10px 28px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.invoice-table th:last-child { text-align: right; }
+.invoice-table td {
+  padding: 12px 28px;
+  font-size: 13px;
+  color: var(--white);
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  vertical-align: top;
+}
+.invoice-table td:last-child { text-align: right; }
+.invoice-table .item-name { font-weight: 500; }
+.invoice-table .item-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 3px;
+  letter-spacing: 0.06em;
+}
+.invoice-totals {
+  padding: 16px 28px 0;
+}
+.invoice-total-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.invoice-total-row.grand {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  color: var(--white);
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+}
+.invoice-total-row.grand span:last-child { color: var(--electric); }
+.invoice-footer {
+  padding: 16px 28px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+}
+.invoice-pay-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border: 1px solid rgba(0,229,122,0.3);
+  color: var(--success);
+  background: rgba(0,229,122,0.05);
+}
+.invoice-pay-badge.pending {
+  border-color: rgba(255,140,0,0.3);
+  color: var(--orange);
+  background: rgba(255,140,0,0.05);
+}
+.invoice-note {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.2);
+  text-align: right;
+}
+
+@media (max-width: 600px) {
+  .pay-methods-grid { grid-template-columns: 1fr; }
+  .invoice-parties { grid-template-columns: 1fr; gap: 16px; }
+  .invoice-header { flex-direction: column; gap: 12px; }
+  .invoice-meta-right { text-align: left; }
+  .invoice-table th, .invoice-table td { padding: 10px 14px; }
+  .invoice-totals { padding: 12px 14px 0; }
+  .invoice-footer { flex-direction: column; gap: 10px; align-items: flex-start; }
+}
+
+/* Free event notice */
+
+.free-notice {
+  background: rgba(0,229,122,0.06);
+  border: 1px solid rgba(0,229,122,0.2);
+  border-left: 3px solid var(--success);
+  padding: 16px;
+  margin-bottom: 24px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--success);
+  line-height: 1.6;
+  display: none;
+}
+.free-notice.show { display: block; }
+
+@media (max-width: 900px) {
+  nav { padding: 12px 20px; }
+  .steps-bar { padding: 0 20px; overflow-x: auto; }
+  .checkout-layout { grid-template-columns: 1fr; }
+  .checkout-main { padding: 28px 20px; border-right: none; border-bottom: 1px solid var(--border); }
+  .checkout-sidebar { padding: 24px 20px; position: static; }
+  .form-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  nav { padding: 10px 14px; gap: 8px; }
+  .nav-logo img { height: 30px; }
+  .nav-links { gap: 6px; }
+  .nav-links a { font-size: 10px; padding: 5px 8px; }
+  .steps-bar { padding: 0 14px; gap: 0; }
+  .step-label { display: none; }
+  .step-num { width: 28px; height: 28px; font-size: 12px; }
+  .step-line { flex: 1; min-width: 16px; }
+  .checkout-main { padding: 20px 14px; }
+  .checkout-sidebar { padding: 16px 14px; }
+  .section-title { font-size: 11px; }
+  .ticket-card { padding: 0; }
+  .ticket-top { padding: 16px 14px; }
+  .ticket-bottom { padding: 12px 14px; }
+  .ticket-title { font-size: 24px; }
+  .ticket-code { font-size: 11px; }
+  .conf-actions { flex-direction: column; }
+  .conf-btn { width: 100%; }
+  .pay-methods { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 400px) {
+  .ticket-bottom { grid-template-columns: 1fr; }
+  .ticket-qr { display: none; }
+}
+
+/* ── PRINT ── */
+@media print {
+  nav, .steps-bar, .checkout-sidebar, .conf-actions, .pay-methods-grid, .pay-instructions { display: none !important; }
+  .checkout-main { padding: 0 !important; border: none !important; }
+  .checkout-layout { display: block !important; }
+  body::before { display: none; }
+  .ticket-card { break-inside: avoid; box-shadow: none; border: 1px solid #ccc; }
+  .invoice-wrap { break-inside: avoid; border: 1px solid #ccc; margin-top: 24px; }
+  .confirmation-view { display: block !important; }
+  .checkout-form { display: none !important; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="jaam-membership.html" class="nav-logo">
+    <img src="JAM.png" alt="JAAM" style="height:40px;width:auto;display:block;mix-blend-mode:screen;">
+  </a>
+  <a href="jaam-events.html" class="nav-back">← Back to Events</a>
+</nav>
+
+<div class="steps-bar">
+  <div class="step active" id="step-1"><div class="step-num">1</div> Details</div>
+  <div class="step" id="step-2"><div class="step-num">2</div> Payment</div>
+  <div class="step" id="step-3"><div class="step-num">3</div> Your Ticket</div>
+</div>
+
+<div class="checkout-layout">
+
+  <!-- LEFT: FORM -->
+  <div class="checkout-main">
+
+    <!-- CHECKOUT FORM -->
+    <div class="checkout-form" id="checkout-form">
+
+      <!-- Step 1: Details -->
+      <div id="form-step-1">
+        <div class="section-eyebrow">Step 1 of 2</div>
+        <div class="section-title">Your Details</div>
+
+        <div class="alert error" id="form-error"></div>
+
+        <div class="free-notice" id="free-notice">
+          ✓ This is a free event. No payment needed — just confirm your details and we'll reserve your spot.
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>First Name</label>
+            <input type="text" id="f-first" placeholder="Your first name">
+          </div>
+          <div class="form-group">
+            <label>Last Name</label>
+            <input type="text" id="f-last" placeholder="Your last name">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="f-email" placeholder="ticket@example.com">
+        </div>
+
+        <div class="form-group">
+          <label>Phone (optional)</label>
+          <input type="tel" id="f-phone" placeholder="+966 5x xxx xxxx">
+        </div>
+
+        <button class="submit-btn" id="step1-btn" onclick="goStep2()">
+          <div class="spinner"></div>
+          <span id="step1-text">CONTINUE</span>
+        </button>
+      </div>
+
+      <!-- Step 2: Payment -->
+      <div id="form-step-2" style="display:none;">
+        <div class="section-eyebrow">Step 2 of 2</div>
+        <div class="section-title">Payment Method</div>
+
+        <div class="alert error" id="pay-error"></div>
+
+        <div class="pay-methods-grid" id="payment-methods">
+
+          <div class="pay-card selected" onclick="selectPayMethod(this,'cash')">
+            <div class="pay-card-icon">💵</div>
+            <div class="pay-card-label">Cash</div>
+            <div class="pay-card-desc">Pay in person at the venue</div>
+          </div>
+
+          <div class="pay-card" onclick="selectPayMethod(this,'stcpay')">
+            <div class="pay-card-icon">📱</div>
+            <div class="pay-card-label">STC Pay</div>
+            <div class="pay-card-desc">Send via STC Pay wallet</div>
+          </div>
+
+          <div class="pay-card" onclick="selectPayMethod(this,'bank_transfer')">
+            <div class="pay-card-icon">🏦</div>
+            <div class="pay-card-label">Bank Transfer</div>
+            <div class="pay-card-desc">Direct bank wire / IBAN</div>
+          </div>
+
+        </div>
+
+        <!-- Cash instructions -->
+        <div class="pay-instructions show" id="instr-cash">
+          <div class="pay-instructions-title">// Cash Payment</div>
+          <div class="pay-instructions-body">
+            Your ticket will be reserved and you can <strong>pay at the venue</strong> on the day of the event.<br>
+            Please present your ticket QR code at the door. Payment must be made before entry.<br>
+            <div class="ref-note">⚠ Reservation is held for 48 hours — please arrive on time.</div>
+          </div>
+        </div>
+
+        <!-- STC Pay instructions -->
+        <div class="pay-instructions" id="instr-stcpay">
+          <div class="pay-instructions-title">// STC Pay</div>
+          <div class="pay-instructions-body">
+            Send the total amount to:<br>
+            <strong>STC Pay Number: 0500000000</strong><br>
+            Account Name: <strong>Jeddah Association of Artists &amp; Musicians</strong><br>
+            <div class="ref-note">📌 Use your ticket code as the transfer reference. Screenshot your receipt — you may be asked to show it at the door.</div>
+          </div>
+          <div class="pay-ref-input form-group">
+            <label>STC Pay Transfer Reference / Screenshot description (optional)</label>
+            <input type="text" id="f-pay-ref" placeholder="e.g. transfer at 3:42 PM, ref #12345">
+          </div>
+        </div>
+
+        <!-- Bank Transfer instructions -->
+        <div class="pay-instructions" id="instr-bank_transfer">
+          <div class="pay-instructions-title">// Bank Transfer</div>
+          <div class="pay-instructions-body">
+            Transfer the total amount to:<br>
+            <strong>Bank: Al Rajhi Bank</strong><br>
+            Account Name: <strong>Jeddah Association of Artists &amp; Musicians</strong><br>
+            IBAN: <strong>SA00 0000 0000 0000 0000 0000</strong><br>
+            <div class="ref-note">📌 Use your name and ticket code as the transfer reference. Send proof of transfer to <strong><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="fa909b9b9791899bba9d979b9396d4999597">[email&#160;protected]</a></strong> to confirm your booking.</div>
+          </div>
+          <div class="pay-ref-input form-group">
+            <label>Transfer Reference Number (optional)</label>
+            <input type="text" id="f-pay-ref-bank" placeholder="e.g. bank ref #789456">
+          </div>
+        </div>
+
+        <div style="display:flex;gap:12px;margin-top:28px;">
+          <button class="submit-btn" style="background:var(--panel);color:var(--muted);clip-path:none;flex:0 0 auto;width:auto;padding:18px 28px;font-size:18px;" onclick="backToStep1()">← BACK</button>
+          <button class="submit-btn" id="pay-btn" onclick="processPayment()" style="flex:1;">
+            <div class="spinner"></div>
+            <span id="pay-text">CONFIRM BOOKING</span>
+          </button>
+        </div>
+        <div class="secure-note">🔒 Your booking is saved securely · Payment records are kept for reference</div>
+      </div>
+
+    </div>
+
+    <!-- CONFIRMATION VIEW -->
+    <div class="confirmation-view" id="confirmation-view">
+      <div class="section-eyebrow">Booking Confirmed</div>
+      <div class="section-title">You're In! 🎉</div>
+
+      <div id="tickets-container"></div>
+
+      <!-- INVOICE -->
+      <div class="invoice-wrap" id="invoice-wrap">
+        <div class="invoice-header">
+          <div>
+            <div class="invoice-brand">JAA<span>M</span></div>
+            <div class="invoice-title">Payment Invoice</div>
+          </div>
+          <div class="invoice-meta-right">
+            <div>Invoice No. <strong id="inv-number">—</strong></div>
+            <div>Issued <strong id="inv-date">—</strong></div>
+            <div>Status <strong id="inv-status">—</strong></div>
+          </div>
+        </div>
+        <div class="invoice-parties">
+          <div>
+            <div class="invoice-party-label">Issued By</div>
+            <div class="invoice-party-name">JAAM</div>
+            <div class="invoice-party-detail">Jeddah Association of Artists &amp; Musicians<br>Jeddah, Saudi Arabia<br><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="462c27272b2d352706212b272f2a6825292b">[email&#160;protected]</a></div>
+          </div>
+          <div>
+            <div class="invoice-party-label">Issued To</div>
+            <div class="invoice-party-name" id="inv-holder-name">—</div>
+            <div class="invoice-party-detail" id="inv-holder-detail">—</div>
+          </div>
+        </div>
+        <table class="invoice-table">
+          <thead>
+            <tr>
+              <th>Description</th>
+              <th>Qty</th>
+              <th>Unit Price</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody id="inv-items"></tbody>
+        </table>
+        <div class="invoice-totals">
+          <div class="invoice-total-row"><span>Subtotal</span><span id="inv-subtotal">—</span></div>
+          <div class="invoice-total-row"><span>Service Fee (5%)</span><span id="inv-fee">—</span></div>
+          <div class="invoice-total-row grand"><span>Total</span><span id="inv-total">—</span></div>
+        </div>
+        <div class="invoice-footer">
+          <div id="inv-pay-badge" class="invoice-pay-badge">—</div>
+          <div class="invoice-note">JAAM · <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="325853535f59415372555f535b5e1c515d5f">[email&#160;protected]</a> · Jeddah, KSA</div>
+        </div>
+      </div>
+
+      <div class="conf-actions" style="margin-top:24px;">
+        <button class="conf-btn primary" onclick="window.print()">🖨 Print Ticket &amp; Invoice</button>
+        <button class="conf-btn secondary" onclick="window.location.href='jaam-events.html'">Browse More Events</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: ORDER SUMMARY -->
+  <div class="checkout-sidebar">
+    <div class="sidebar-eyebrow">Order Summary</div>
+    <div class="sidebar-event-name" id="sb-event-name">—</div>
+    <div class="sidebar-event-meta" id="sb-date">—</div>
+    <div class="sidebar-event-meta" id="sb-venue">—</div>
+
+    <div class="sidebar-divider"></div>
+
+    <div class="sidebar-line">
+      <span>Tickets</span>
+      <span id="sb-qty">—</span>
+    </div>
+    <div class="sidebar-line">
+      <span>Price per ticket</span>
+      <span id="sb-unit-price">—</span>
+    </div>
+    <div class="sidebar-line">
+      <span>Service fee</span>
+      <span id="sb-fee">—</span>
+    </div>
+
+    <div class="sidebar-total">
+      <div class="sidebar-total-label">Total</div>
+      <div class="sidebar-total-amount" id="sb-total">—</div>
+    </div>
+  </div>
+
+</div>
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+var sbClient = null;
+var currentUser = null;
+var eventData = null;
+var qty = 1;
+var selectedPayMethod = 'cash';
+var paymentRef = '';
+
+// Get URL params
+var params = new URLSearchParams(window.location.search);
+var eventId = params.get('event_id');
+qty = parseInt(params.get('qty')) || 1;
+
+window.addEventListener('load', function() {
+  try {
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    sbClient.auth.getSession().then(function(res) {
+      if (!res.data || !res.data.session) {
+        window.location.href = 'jaam-login.html';
+        return;
+      }
+      currentUser = res.data.session.user;
+      // Pre-fill user details
+      var meta = currentUser.user_metadata || {};
+      if (meta.first_name) document.getElementById('f-first').value = meta.first_name;
+      if (meta.last_name) document.getElementById('f-last').value = meta.last_name;
+      document.getElementById('f-email').value = currentUser.email || '';
+      loadEvent();
+    });
+  } catch(e) {
+    // Demo mode
+    loadEvent();
+  }
+});
+
+function loadEvent() {
+  if (sbClient && eventId && !isNaN(parseInt(eventId))) {
+    sbClient.from('events').select('*').eq('id', eventId).single()
+      .then(function(res) {
+        if (res.data) {
+          eventData = res.data;
+          renderSidebar();
+        } else {
+          loadDemoEvent();
+        }
+      }).catch(loadDemoEvent);
+  } else {
+    loadDemoEvent();
+  }
+}
+
+function loadDemoEvent() {
+  // Match demo events from events page by id
+  var demoEvents = [
+    { id: 1, title: 'JAAM Open Mic Night', venue: 'The Underground Stage', location: 'Jeddah, Saudi Arabia', event_date: '2026-03-15T20:00:00', price: 0, capacity: 100, tickets_sold: 42, category: 'Open Mic' },
+    { id: 2, title: 'Summer Showcase Vol. 3', venue: 'Al Balad Cultural Center', location: 'Jeddah, Saudi Arabia', event_date: '2026-03-28T19:30:00', price: 75, capacity: 200, tickets_sold: 156, category: 'Showcase' },
+    { id: 3, title: 'Electronic Futures', venue: 'Warehouse 7', location: 'Riyadh, Saudi Arabia', event_date: '2026-04-05T22:00:00', price: 120, capacity: 300, tickets_sold: 300, category: 'Electronic' },
+    { id: 4, title: 'Acoustic Sessions', venue: 'Café Tawlet', location: 'Jeddah, Saudi Arabia', event_date: '2026-04-12T18:00:00', price: 0, capacity: 50, tickets_sold: 12, category: 'Acoustic' },
+    { id: 5, title: 'JAAM Annual Gala', venue: 'Rosewood Hotel Ballroom', location: 'Jeddah, Saudi Arabia', event_date: '2026-05-01T19:00:00', price: 350, capacity: 150, tickets_sold: 80, category: 'Gala' },
+    { id: 6, title: 'Beat Lab Workshop', venue: 'JAAM HQ', location: 'Jeddah, Saudi Arabia', event_date: '2026-05-15T15:00:00', price: 50, capacity: 20, tickets_sold: 8, category: 'Workshop' },
+  ];
+  var found = demoEvents.find(function(e) { return String(e.id) === String(eventId); });
+  eventData = found || demoEvents[1];
+  renderSidebar();
+}
+
+function renderSidebar() {
+  if (!eventData) return;
+  var isFree = eventData.price === 0;
+  var date = new Date(eventData.event_date);
+  var dateStr = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  var timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  var fee = isFree ? 0 : Math.ceil(eventData.price * qty * 0.05);
+  var total = isFree ? 0 : (eventData.price * qty + fee);
+
+  document.getElementById('sb-event-name').textContent = eventData.title;
+  document.getElementById('sb-date').textContent = dateStr + ' · ' + timeStr;
+  document.getElementById('sb-venue').textContent = eventData.venue + (eventData.location ? ' · ' + eventData.location : '');
+  document.getElementById('sb-qty').textContent = qty + (qty > 1 ? ' tickets' : ' ticket');
+  document.getElementById('sb-unit-price').textContent = isFree ? 'FREE' : 'SAR ' + eventData.price;
+  document.getElementById('sb-fee').textContent = isFree ? '—' : 'SAR ' + fee;
+
+  var totalEl = document.getElementById('sb-total');
+  totalEl.textContent = isFree ? 'FREE' : 'SAR ' + total.toLocaleString();
+  totalEl.className = 'sidebar-total-amount' + (isFree ? ' free' : '');
+
+  // Adjust form for free events
+  if (isFree) {
+    document.getElementById('free-notice').classList.add('show');
+    document.getElementById('step1-text').textContent = 'RESERVE MY SPOT';
+    document.getElementById('step1-btn').className = 'submit-btn free-btn';
+    document.getElementById('payment-methods').style.display = 'none';
+  }
+
+  document.title = 'JAAM — ' + eventData.title + ' Checkout';
+}
+
+function goStep2() {
+  var first = document.getElementById('f-first').value.trim();
+  var last = document.getElementById('f-last').value.trim();
+  var email = document.getElementById('f-email').value.trim();
+
+  if (!first || !last || !email) {
+    showError('form-error', '⚠ Please fill in all required fields.');
+    return;
+  }
+  if (!email.includes('@')) {
+    showError('form-error', '⚠ Please enter a valid email address.');
+    return;
+  }
+
+  // Free event — skip payment
+  if (eventData && eventData.price === 0) {
+    processPayment();
+    return;
+  }
+
+  document.getElementById('form-step-1').style.display = 'none';
+  document.getElementById('form-step-2').style.display = 'block';
+  setStep(2);
+
+  // Reset payment method selection to first option
+  document.querySelectorAll('.pay-card').forEach(function(m) { m.classList.remove('selected'); });
+  var firstCard = document.querySelector('.pay-card');
+  if (firstCard) { firstCard.classList.add('selected'); selectedPayMethod = 'cash'; }
+  document.getElementById('pay-text').textContent = 'CONFIRM BOOKING (PAY AT VENUE)';
+}
+
+function backToStep1() {
+  document.getElementById('form-step-2').style.display = 'none';
+  document.getElementById('form-step-1').style.display = 'block';
+  setStep(1);
+}
+
+function selectPayMethod(el, method) {
+  selectedPayMethod = method;
+  document.querySelectorAll('.pay-card').forEach(function(m) { m.classList.remove('selected'); });
+  el.classList.add('selected');
+  // Show/hide instruction panels
+  ['cash','stcpay','bank_transfer'].forEach(function(m) {
+    var instr = document.getElementById('instr-' + m);
+    if (instr) instr.className = 'pay-instructions' + (m === method ? ' show' : '');
+  });
+  // Update button label
+  var labels = { cash: 'CONFIRM BOOKING (PAY AT VENUE)', stcpay: 'CONFIRM BOOKING (STC PAY)', bank_transfer: 'CONFIRM BOOKING (BANK TRANSFER)' };
+  document.getElementById('pay-text').textContent = labels[method] || 'CONFIRM BOOKING';
+}
+
+function processPayment() {
+  var isFree = eventData && eventData.price === 0;
+
+  // Capture payment reference if provided
+  paymentRef = '';
+  if (selectedPayMethod === 'stcpay') {
+    paymentRef = (document.getElementById('f-pay-ref') || {}).value || '';
+  } else if (selectedPayMethod === 'bank_transfer') {
+    paymentRef = (document.getElementById('f-pay-ref-bank') || {}).value || '';
+  }
+
+  var btn = document.getElementById(isFree ? 'step1-btn' : 'pay-btn');
+  btn.disabled = true;
+  btn.classList.add('loading');
+
+  // Generate ticket codes ONCE — same codes for display and DB
+  confirmedTicketCodes = [];
+  for (var i = 0; i < qty; i++) {
+    confirmedTicketCodes.push(generateTicketId(i));
+  }
+
+  // Payment status: cash/bank_transfer = pending, stcpay = pending, free = confirmed
+  var payStatus = isFree ? 'confirmed' : 'pending';
+  var method    = isFree ? 'free' : selectedPayMethod;
+
+  if (sbClient && currentUser && eventData && !isNaN(parseInt(eventData.id))) {
+    var holderName  = document.getElementById('f-first').value.trim() + ' ' + document.getElementById('f-last').value.trim();
+    var holderEmail = document.getElementById('f-email').value.trim();
+    var holderPhone = (document.getElementById('f-phone') || {}).value || '';
+
+    var fee = isFree ? 0 : Math.ceil(eventData.price * 0.05);
+    var total = isFree ? 0 : (eventData.price + fee);
+
+    // Full row with all payment columns
+    var fullRow = function(code) {
+      return {
+        user_id:        currentUser.id,
+        event_id:       eventData.id,
+        quantity:       1,
+        total_price:    eventData.price,
+        service_fee:    fee,
+        amount_total:   total,
+        holder_name:    holderName,
+        holder_email:   holderEmail,
+        holder_phone:   holderPhone,
+        status:         payStatus,
+        payment_method: method,
+        payment_ref:    paymentRef || null,
+        ticket_code:    code
+      };
+    };
+    // Legacy row — only columns guaranteed to exist in original schema
+    var legacyRow = function(code) {
+      return {
+        user_id:      currentUser.id,
+        event_id:     eventData.id,
+        quantity:     1,
+        total_price:  eventData.price,
+        holder_name:  holderName,
+        holder_email: holderEmail,
+        status:       payStatus,
+        ticket_code:  code
+      };
+    };
+
+    var fullRows   = confirmedTicketCodes.map(fullRow);
+    var legacyRows = confirmedTicketCodes.map(legacyRow);
+
+    function onSuccess() {
+      // Update tickets_sold
+      sbClient.from('events').select('tickets_sold').eq('id', eventData.id).single()
+        .then(function(ev) {
+          var liveSold = (ev.data && ev.data.tickets_sold) || 0;
+          sbClient.from('events').update({ tickets_sold: liveSold + qty }).eq('id', eventData.id)
+            .then(function(){}).catch(function(){});
+        });
+      btn.classList.remove('loading');
+      btn.disabled = false;
+      showConfirmation();
+    }
+
+    function isSchemaError(err) {
+      return err && err.message && (
+        err.message.indexOf('column') !== -1 ||
+        err.message.indexOf('schema') !== -1 ||
+        err.message.indexOf('does not exist') !== -1 ||
+        err.message.indexOf('schema cache') !== -1
+      );
+    }
+
+    // Try full insert; if schema error, fall back to legacy columns
+    sbClient.from('bookings').insert(fullRows).select()
+      .then(function(res) {
+        btn.classList.remove('loading');
+        if (res.error) {
+          if (isSchemaError(res.error)) {
+            // New columns not yet added — fall back to legacy insert
+            console.warn('[JAAM] New columns missing — falling back to legacy insert. Run the SQL migration in Supabase.');
+            showDbMigrationHint();
+            sbClient.from('bookings').insert(legacyRows).select()
+              .then(function(res2) {
+                if (res2.error) {
+                  btn.disabled = false;
+                  showError(isFree ? 'form-error' : 'pay-error', '\u26a0 Booking failed: ' + res2.error.message);
+                  return;
+                }
+                onSuccess();
+              }).catch(function(e) {
+                btn.disabled = false;
+                showError(isFree ? 'form-error' : 'pay-error', '\u26a0 Network error. Please try again.');
+              });
+          } else {
+            btn.disabled = false;
+            console.error('[JAAM] Booking insert failed:', res.error.message);
+            showError(isFree ? 'form-error' : 'pay-error', '\u26a0 Booking failed: ' + res.error.message + '. Please try again.');
+          }
+          return;
+        }
+        console.log('[JAAM] Bookings saved (full):', res.data);
+        onSuccess();
+      })
+      .catch(function(e) {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+        console.error('[JAAM] Booking threw:', e.message);
+        showError(isFree ? 'form-error' : 'pay-error', '\u26a0 Network error. Please try again.');
+      });
+
+  } else {
+    // Demo / no auth — show confirmation after short delay
+    setTimeout(function() {
+      btn.classList.remove('loading');
+      btn.disabled = false;
+      showConfirmation();
+    }, 1200);
+  }
+}
+
+// Codes generated in processPayment, used by showConfirmation
+var confirmedTicketCodes = [];
+
+function showConfirmation() {
+  document.getElementById('checkout-form').classList.add('hidden');
+  document.getElementById('confirmation-view').classList.add('show');
+  setStep(3);
+
+  var isFree = eventData && eventData.price === 0;
+  var holderName  = document.getElementById('f-first').value + ' ' + document.getElementById('f-last').value;
+  var holderEmail = document.getElementById('f-email').value;
+  var holderPhone = (document.getElementById('f-phone') || {}).value || '';
+  var method      = isFree ? 'free' : selectedPayMethod;
+  var fee         = isFree ? 0 : Math.ceil(eventData.price * 0.05);
+  var subtotal    = isFree ? 0 : eventData.price * qty;
+  var total       = isFree ? 0 : subtotal + fee;
+
+  // Generate tickets
+  var tickets = [];
+  for (var i = 0; i < qty; i++) tickets.push(generateTicket(i + 1));
+  document.getElementById('tickets-container').innerHTML = tickets.join('');
+
+  // QR codes
+  for (var i = 0; i < qty; i++) {
+    var ticketId = confirmedTicketCodes[i] || confirmedTicketCodes[0];
+    var qrData = JSON.stringify({ ticket: ticketId, event: eventData ? eventData.title : 'JAAM Event', holder: holderName, seat: i + 1 });
+    var canvas = document.getElementById('qr-' + i);
+    if (canvas) {
+      try { new QRCode(canvas, { text: qrData, width: 120, height: 120, colorDark: '#000000', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); }
+      catch(e) { console.warn('QR generation failed:', e); }
+    }
+  }
+
+  // ── Populate invoice
+  var now    = new Date();
+  var invNum = 'JAAM-' + now.getFullYear() + '-' + String(Math.floor(Math.random()*90000)+10000);
+  var invDate = now.toLocaleDateString('en-US',{day:'numeric',month:'long',year:'numeric'});
+
+  var methodLabels = { cash:'Cash (Pay at Venue)', stcpay:'STC Pay', bank_transfer:'Bank Transfer', free:'Free Event' };
+  var methodIcons  = { cash:'💵', stcpay:'📱', bank_transfer:'🏦', free:'🎟' };
+  var isPending    = !isFree && method !== 'free';
+  var statusLabel  = isFree ? '✓ Confirmed' : (method === 'cash' ? '⏳ Pending — Pay at Venue' : '⏳ Pending — Awaiting Payment');
+
+  document.getElementById('inv-number').textContent  = invNum;
+  document.getElementById('inv-date').textContent    = invDate;
+  document.getElementById('inv-status').textContent  = isFree ? 'Confirmed' : 'Pending Payment';
+  document.getElementById('inv-holder-name').textContent   = holderName;
+  document.getElementById('inv-holder-detail').innerHTML   = esc(holderEmail) + (holderPhone ? '<br>' + esc(holderPhone) : '');
+
+  // Invoice line items
+  var itemsHtml = '';
+  if (isFree) {
+    itemsHtml = '<tr><td><div class="item-name">' + esc(eventData.title) + '</div><div class="item-sub">Free Admission · ' + esc(eventData.venue||'') + '</div></td><td>' + qty + '</td><td>FREE</td><td>FREE</td></tr>';
+  } else {
+    itemsHtml = '<tr><td><div class="item-name">' + esc(eventData.title) + '</div><div class="item-sub">General Admission · ' + esc(eventData.venue||'') + '</div></td><td>' + qty + '</td><td>SAR ' + eventData.price.toLocaleString() + '</td><td>SAR ' + subtotal.toLocaleString() + '</td></tr>';
+    if (fee > 0) itemsHtml += '<tr><td><div class="item-name">Service Fee</div><div class="item-sub">Processing &amp; admin (5%)</div></td><td>1</td><td>SAR ' + fee.toLocaleString() + '</td><td>SAR ' + fee.toLocaleString() + '</td></tr>';
+  }
+  document.getElementById('inv-items').innerHTML = itemsHtml;
+
+  document.getElementById('inv-subtotal').textContent = isFree ? 'FREE' : 'SAR ' + subtotal.toLocaleString();
+  document.getElementById('inv-fee').textContent      = isFree ? '—' : 'SAR ' + fee.toLocaleString();
+  document.getElementById('inv-total').textContent    = isFree ? 'FREE' : 'SAR ' + total.toLocaleString();
+
+  // Payment badge
+  var badge = document.getElementById('inv-pay-badge');
+  badge.className = 'invoice-pay-badge' + (isPending ? ' pending' : '');
+  badge.innerHTML = (methodIcons[method]||'💰') + ' ' + (methodLabels[method]||method) + ' &nbsp;·&nbsp; ' + statusLabel;
+  if (paymentRef) badge.innerHTML += '<br><small style="font-size:9px;letter-spacing:0.04em;opacity:0.7;">Ref: ' + esc(paymentRef) + '</small>';
+}
+
+function generateTicket(num) {
+  if (!eventData) return '';
+  var isFree = eventData.price === 0;
+  var methodLabels = { cash:'Cash', stcpay:'STC Pay', bank_transfer:'Bank Transfer', free:'Free', '':'—' };
+  var payMethodLabel = isFree ? 'Free' : (methodLabels[selectedPayMethod] || selectedPayMethod);
+  var ticketStatusLabel = isFree ? 'Confirmed & Valid' : (selectedPayMethod === 'cash' ? 'Reserved — Pay at Venue' : 'Reserved — Payment Pending');
+  var date = new Date(eventData.event_date);
+  var dateStr = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  var timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  var ticketId = confirmedTicketCodes[num - 1] || confirmedTicketCodes[0] || generateTicketId(num - 1);
+  var firstName = document.getElementById('f-first').value;
+  var lastName = document.getElementById('f-last').value;
+  var imageUrl = eventData.image_url || '';
+  var seqLabel = qty > 1 ? num + '/' + qty : '';
+
+  var bannerHtml = imageUrl
+    ? '<img class=\"ticket-banner\" src=\"' + imageUrl + '\" alt=\"\">'
+    : '<div class=\"ticket-banner-placeholder\"><div class=\"ticket-banner-placeholder-inner\">JAAM</div></div>';
+
+  return '<div class="ticket-card">' +
+    bannerHtml +
+    '<div class="ticket-top">' +
+      (seqLabel ? '<div class="ticket-seq">' + seqLabel + '</div>' : '') +
+      '<div class="ticket-logo"><img src="JAM.png" alt="JAAM" style="height:32px;width:auto;mix-blend-mode:screen;" onerror="this.style.display=\'none\'"></div>' +
+      '<div class="ticket-info">' +
+        '<div class="ticket-event-name">' + esc(eventData.title) + '</div>' +
+        '<div class="ticket-meta">📅 ' + dateStr + ' · ' + timeStr + '</div>' +
+        '<div class="ticket-meta">📍 ' + esc(eventData.venue || '') + (eventData.location ? ' · ' + esc(eventData.location) : '') + '</div>' +
+        '<div class="ticket-holder">👤 ' + esc(firstName + ' ' + lastName) + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="ticket-perforation"></div>' +
+    '<div class="ticket-bottom">' +
+      '<div class="ticket-qr"><canvas id="qr-' + (num-1) + '"></canvas></div>' +
+      '<div class="ticket-details">' +
+        '<div class="ticket-id">' + ticketId + '</div>' +
+        '<div class="ticket-fields">' +
+          '<div class="ticket-field"><div class="ticket-field-label">Category</div><div class="ticket-field-value">' + esc(eventData.category || 'General Admission') + '</div></div>' +
+          '<div class="ticket-field"><div class="ticket-field-label">Price</div><div class="ticket-field-value">' + (isFree ? 'FREE' : 'SAR ' + eventData.price) + '</div></div>' +
+          '<div class="ticket-field"><div class="ticket-field-label">Payment</div><div class="ticket-field-value">' + payMethodLabel + '</div></div>' +
+          '<div class="ticket-field"><div class="ticket-field-label">Issued</div><div class="ticket-field-value">' + new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) + '</div></div>' +
+        '</div>' +
+        '<div class="ticket-status"><div class="ticket-status-dot"></div> ' + ticketStatusLabel + '</div>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function generateTicketId(i) {
+  var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var code = 'JAAM-';
+  for (var j = 0; j < 8; j++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+function setStep(n) {
+  for (var i = 1; i <= 3; i++) {
+    var el = document.getElementById('step-' + i);
+    el.className = 'step' + (i < n ? ' done' : i === n ? ' active' : '');
+    el.querySelector('.step-num').textContent = i < n ? '✓' : i;
+  }
+}
+
+function showError(id, msg) {
+  var el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(function() { el.classList.remove('show'); }, 5000);
+}
+
+function closeMigrationHint() { var el = document.getElementById('migration-hint'); if(el) el.remove(); }
+function showDbMigrationHint() {
+  var existing = document.getElementById('migration-hint');
+  if (existing) return; // already shown
+  var banner = document.createElement('div');
+  banner.id = 'migration-hint';
+  banner.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#1a1008;border-top:2px solid #FF7A2F;padding:16px 24px;font-family:Share Tech Mono,monospace;font-size:11px;letter-spacing:0.06em;line-height:2;';
+  banner.innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;">' +
+      '<div>' +
+        '<div style="color:#FF7A2F;font-size:10px;letter-spacing:0.2em;margin-bottom:8px;">⚠ ACTION REQUIRED — RUN THIS SQL IN SUPABASE → SQL EDITOR</div>' +
+        '<code style="display:block;background:rgba(0,0,0,0.5);padding:12px 16px;color:#88ffcc;font-size:11px;line-height:1.9;white-space:pre;">' +
+"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'cash';\n" +
+"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_ref    TEXT;\n" +
+"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS service_fee    NUMERIC(10,2) DEFAULT 0;\n" +
+"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS amount_total   NUMERIC(10,2) DEFAULT 0;\n" +
+"ALTER TABLE bookings ADD COLUMN IF NOT EXISTS holder_phone   TEXT;" +
+        '</code>' +
+        '<div style="color:#888;margin-top:8px;font-size:10px;">Your booking was saved with basic info. Re-submit after running the SQL to capture full payment details.</div>' +
+      '</div>' +
+      '<button onclick="closeMigrationHint()" style="background:none;border:1px solid #FF7A2F;color:#FF7A2F;padding:6px 12px;cursor:pointer;font-family:Share Tech Mono,monospace;font-size:10px;letter-spacing:0.1em;white-space:nowrap;flex-shrink:0;">✕ DISMISS</button>' +
+    '</div>';
+  document.body.appendChild(banner);
+}
+
+function formatCard(input) {
+  var val = input.value.replace(/\D/g,'').substring(0,16);
+  input.value = val.replace(/(.{4})/g,'$1 ').trim();
+  var brand = val.startsWith('4') ? 'VISA' : val.startsWith('5') ? 'MASTER

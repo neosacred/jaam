@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Support the Community</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--black:#0a0a0a;--deep:#0f0f13;--surface:#141418;--electric:#FF7A2F;--red:#FF2200;--white:#ffffff;--muted:#b8b8cc;--border:rgba(240,240,240,0.15);--success:#00e57a;--warning:#ffd166;--danger:#ff4455;}
+html,body{min-height:100%;}
+body{background:var(--black);color:var(--white);font-family:'Barlow',sans-serif;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.1) 2px,rgba(0,0,0,0.1) 4px);pointer-events:none;z-index:999;}
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 48px;background:rgba(10,10,10,0.97);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+nav::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--red),var(--electric),var(--red));}
+.nav-logo{text-decoration:none;display:flex;align-items:center;}
+.nav-logo span{font-size:13px;font-family:'Share Tech Mono',monospace;color:var(--electric);letter-spacing:0.2em;margin-left:12px;}
+.nav-right{display:flex;align-items:center;gap:16px;}
+.nav-link{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);text-decoration:none;padding:8px 14px;border:1px solid transparent;transition:all 0.2s;}
+.nav-link:hover,.nav-link.active{color:var(--electric);border-color:rgba(255,122,47,0.3);}
+.nav-user{font-family:'Share Tech Mono',monospace;font-size:13px;color:var(--muted);}
+.nav-user span{color:var(--electric);}
+.logout-btn{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);background:none;border:1px solid var(--border);padding:8px 16px;cursor:pointer;transition:all 0.2s;}
+.logout-btn:hover{border-color:var(--red);color:var(--red);}
+
+/* HERO */
+.hero{padding:64px 48px 56px;background:linear-gradient(180deg,var(--deep) 0%,var(--black) 100%);border-bottom:1px solid var(--border);text-align:center;position:relative;overflow:hidden;}
+.hero::before{content:'💛';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:280px;opacity:0.025;pointer-events:none;}
+.hero-eyebrow{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.24em;text-transform:uppercase;color:var(--electric);margin-bottom:16px;}
+.hero-title{font-family:'Bebas Neue',sans-serif;font-size:72px;letter-spacing:0.04em;line-height:1;margin-bottom:16px;}
+.hero-sub{font-size:16px;color:var(--muted);max-width:520px;margin:0 auto;line-height:1.8;}
+
+/* GOAL TRACKER */
+.goal-section{padding:40px 48px;border-bottom:1px solid var(--border);}
+.goal-wrap{max-width:680px;margin:0 auto;text-align:center;}
+.goal-label{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;}
+.goal-numbers{display:flex;align-items:baseline;justify-content:center;gap:12px;margin-bottom:20px;}
+.goal-raised{font-family:'Bebas Neue',sans-serif;font-size:64px;letter-spacing:0.04em;color:var(--electric);line-height:1;}
+.goal-of{font-family:'Share Tech Mono',monospace;font-size:14px;color:var(--muted);letter-spacing:0.1em;}
+.goal-target{font-family:'Bebas Neue',sans-serif;font-size:32px;color:rgba(255,255,255,0.3);letter-spacing:0.04em;}
+.progress-track{height:8px;background:rgba(255,255,255,0.07);border-radius:0;overflow:hidden;position:relative;margin-bottom:12px;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--red),var(--electric));transition:width 1s ease;}
+.goal-stats{display:flex;justify-content:center;gap:40px;}
+.goal-stat{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.1em;text-align:center;}
+.goal-stat-val{font-family:'Bebas Neue',sans-serif;font-size:24px;color:var(--white);letter-spacing:0.04em;display:block;}
+.goal-stat-lbl{color:var(--muted);}
+
+/* MAIN LAYOUT */
+.donate-layout{display:grid;grid-template-columns:1.1fr 0.9fr;gap:0;min-height:500px;}
+
+/* DONATE FORM */
+.donate-panel{padding:40px 48px;border-right:1px solid var(--border);}
+.section-label{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--electric);margin-bottom:20px;}
+
+/* Amount selector */
+.amount-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;}
+.preset-btn{padding:14px 8px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:0.04em;cursor:pointer;transition:all 0.2s;text-align:center;}
+.preset-btn:hover{border-color:rgba(255,122,47,0.35);color:var(--electric);}
+.preset-btn.selected{border-color:var(--electric);color:var(--electric);background:rgba(255,122,47,0.08);}
+.preset-sub{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:0.08em;display:block;margin-top:2px;color:var(--muted);}
+.preset-btn.selected .preset-sub{color:rgba(255,122,47,0.6);}
+
+.field{margin-bottom:20px;}
+.field-label{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.field-input{width:100%;background:var(--deep);border:1px solid var(--border);color:var(--white);font-family:'Barlow',sans-serif;font-size:15px;padding:12px 16px;outline:none;transition:border-color 0.2s;resize:none;}
+.field-input:focus{border-color:rgba(255,122,47,0.5);}
+.field-input::placeholder{color:var(--muted);}
+.amount-input-wrap{position:relative;}
+.amount-currency{position:absolute;left:16px;top:50%;transform:translateY(-50%);font-family:'Share Tech Mono',monospace;font-size:13px;color:var(--muted);pointer-events:none;letter-spacing:0.1em;}
+.field-input.has-prefix{padding-left:56px;}
+
+/* Anonymous toggle */
+.anon-row{display:flex;align-items:center;gap:12px;padding:12px 16px;background:rgba(255,255,255,0.02);border:1px solid var(--border);cursor:pointer;margin-bottom:20px;}
+.anon-toggle{width:20px;height:20px;border:1px solid var(--border);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;transition:all 0.15s;}
+.anon-toggle.checked{background:var(--electric);border-color:var(--electric);color:#000;}
+.anon-label{font-size:14px;color:var(--muted);}
+
+.donate-btn{width:100%;padding:16px;background:var(--electric);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:0.12em;border:none;cursor:pointer;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);transition:background 0.2s;}
+.donate-btn:hover{background:#fff;}
+.donate-btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+.payment-note{margin-top:14px;font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.06em;color:rgba(255,255,255,0.3);text-align:center;line-height:1.7;}
+
+/* DONORS PANEL */
+.donors-panel{padding:40px 32px;}
+.donor-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
+.donor-row:last-child{border-bottom:none;}
+.donor-avatar{width:36px;height:36px;background:linear-gradient(135deg,var(--red),var(--electric));clip-path:polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0;color:#000;}
+.donor-info{flex:1;}
+.donor-name{font-size:14px;font-weight:500;}
+.donor-message{font-size:12px;color:var(--muted);margin-top:2px;font-style:italic;}
+.donor-amount{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:0.04em;color:var(--electric);flex-shrink:0;}
+.donor-time{font-family:'Share Tech Mono',monospace;font-size:9px;color:rgba(255,255,255,0.2);margin-top:2px;text-align:right;}
+
+/* CAUSES SECTION */
+.causes-section{padding:40px 48px;border-top:1px solid var(--border);}
+.causes-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px;}
+.cause-card{background:var(--surface);border:1px solid var(--border);padding:24px 20px;}
+.cause-icon{font-size:32px;margin-bottom:12px;}
+.cause-name{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:0.04em;margin-bottom:6px;}
+.cause-desc{font-size:13px;color:var(--muted);line-height:1.7;}
+.cause-progress{margin-top:14px;}
+.cause-prog-track{height:4px;background:rgba(255,255,255,0.07);margin-bottom:6px;}
+.cause-prog-fill{height:100%;background:var(--electric);}
+.cause-prog-label{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:0.08em;}
+
+/* SUCCESS */
+.success-state{display:none;text-align:center;padding:32px 20px;}
+.success-state.show{display:block;}
+.success-icon{font-size:56px;margin-bottom:16px;}
+.success-title{font-family:'Bebas Neue',sans-serif;font-size:40px;letter-spacing:0.04em;margin-bottom:8px;}
+.success-msg{font-size:15px;color:var(--muted);line-height:1.8;}
+.success-back-btn{display:inline-block;margin-top:20px;font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:var(--electric);text-decoration:none;border:1px solid rgba(255,122,47,0.3);padding:10px 20px;transition:all 0.2s;}
+.success-back-btn:hover{background:rgba(255,122,47,0.08);}
+
+.toast{position:fixed;bottom:32px;right:32px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--electric);padding:14px 20px;font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.08em;color:var(--white);z-index:600;display:none;animation:slideIn 0.3s ease;max-width:320px;}
+.toast.show{display:block;}
+.toast.success{border-left-color:var(--success);color:var(--success);}
+.toast.error{border-left-color:var(--danger);color:var(--danger);}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+
+@media(max-width:900px){.donate-layout{grid-template-columns:1fr;}.donate-panel,.donors-panel{padding:28px 20px;}.causes-grid{grid-template-columns:1fr;}.hero,.goal-section,.causes-section{padding-left:20px;padding-right:20px;}nav{padding:12px 16px;}.hero-title{font-size:52px;}.amount-presets{grid-template-columns:repeat(2,1fr);}}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="jaam-profile.html" class="nav-logo">
+    <img src="JAM.png" alt="JAAM" style="height:40px;width:auto;display:block;mix-blend-mode:screen;">
+    <span>// SUPPORT</span>
+  </a>
+  <div class="nav-right">
+    <a href="jaam-events.html" class="nav-link">Events</a>
+    <a href="jaam-store.html" class="nav-link">Store</a>
+    <a href="jaam-donate.html" class="nav-link active">Donate</a>
+    <a href="jaam-profile.html" class="nav-link">My Profile</a>
+    <div class="nav-user">Hi, <span id="nav-name">...</span></div>
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+  </div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow">// Support JAAM</div>
+  <div class="hero-title">Keep Music Alive in Jeddah</div>
+  <div class="hero-sub">Every contribution goes directly towards events, equipment, workshops, and supporting the creative community we're building together.</div>
+</div>
+
+<!-- GOAL TRACKER -->
+<div class="goal-section">
+  <div class="goal-wrap">
+    <div class="goal-label">Current Campaign — Community Fund 2025</div>
+    <div class="goal-numbers">
+      <div class="goal-raised">SAR <span id="goal-raised">0</span></div>
+      <div class="goal-of">raised of</div>
+      <div class="goal-target">SAR <span id="goal-target">10,000</span></div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <div class="goal-stats">
+      <div class="goal-stat"><span class="goal-stat-val" id="donor-count">0</span><span class="goal-stat-lbl">donors</span></div>
+      <div class="goal-stat"><span class="goal-stat-val" id="days-left">—</span><span class="goal-stat-lbl">days left</span></div>
+      <div class="goal-stat"><span class="goal-stat-val" id="pct-funded">0%</span><span class="goal-stat-lbl">funded</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- DONATE FORM + DONORS -->
+<div class="donate-layout">
+
+  <!-- FORM -->
+  <div class="donate-panel">
+    <div class="section-label">// Make a Contribution</div>
+
+    <div id="donate-form">
+      <!-- Preset amounts -->
+      <div class="field">
+        <div class="field-label">Choose Amount</div>
+        <div class="amount-presets">
+          <button class="preset-btn" data-amount="50" onclick="selectPreset(this)">SAR 50<span class="preset-sub">Supporter</span></button>
+          <button class="preset-btn selected" data-amount="100" onclick="selectPreset(this)">SAR 100<span class="preset-sub">Friend</span></button>
+          <button class="preset-btn" data-amount="250" onclick="selectPreset(this)">SAR 250<span class="preset-sub">Patron</span></button>
+          <button class="preset-btn" data-amount="500" onclick="selectPreset(this)">SAR 500<span class="preset-sub">Champion</span></button>
+        </div>
+        <div class="amount-input-wrap">
+          <span class="amount-currency">SAR</span>
+          <input type="number" class="field-input has-prefix" id="custom-amount" placeholder="Or enter custom amount" min="10" oninput="clearPresets()">
+        </div>
+      </div>
+
+      <!-- Message -->
+      <div class="field">
+        <div class="field-label">Message (Optional)</div>
+        <textarea class="field-input" id="donate-message" rows="3" placeholder="Leave a message for the JAAM community..."></textarea>
+      </div>
+
+      <!-- Anonymous toggle -->
+      <div class="anon-row" onclick="toggleAnon()">
+        <div class="anon-toggle" id="anon-toggle">✓</div>
+        <div class="anon-label" id="anon-label">Show my name in the donor list</div>
+      </div>
+
+      <button class="donate-btn" id="donate-btn" onclick="submitDonation()">Donate Now →</button>
+
+      <div class="payment-note">
+        Donations are processed manually. Our team will contact you to arrange payment via bank transfer or other methods. Your generosity keeps JAAM running.
+      </div>
+    </div>
+
+    <!-- Success state -->
+    <div class="success-state" id="donate-success">
+      <div class="success-icon">💛</div>
+      <div class="success-title">Thank You!</div>
+      <div class="success-msg">Your contribution of <strong id="success-amount"></strong> has been received. Our team will be in touch to process your donation.<br><br>You're helping keep music alive in Jeddah.</div>
+      <a href="jaam-profile.html" class="success-back-btn">Back to my profile →</a>
+    </div>
+  </div>
+
+  <!-- DONORS LIST -->
+  <div class="donors-panel">
+    <div class="section-label">// Recent Donors</div>
+    <div id="donors-list" style="font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--muted);letter-spacing:0.1em;padding:20px 0;">Loading...</div>
+  </div>
+</div>
+
+<!-- CAUSES -->
+<div class="causes-section">
+  <div class="section-label">// Where Your Money Goes</div>
+  <div class="causes-grid">
+    <div class="cause-card">
+      <div class="cause-icon">🎤</div>
+      <div class="cause-name">Live Events</div>
+      <div class="cause-desc">Stage setup, sound equipment, venue costs, and artist fees for JAAM-organized performances and open mics.</div>
+      <div class="cause-progress">
+        <div class="cause-prog-track"><div class="cause-prog-fill" style="width:60%"></div></div>
+        <div class="cause-prog-label">40% of campaign funds</div>
+      </div>
+    </div>
+    <div class="cause-card">
+      <div class="cause-icon">🎸</div>
+      <div class="cause-name">Equipment & Studio</div>
+      <div class="cause-desc">Instruments, recording gear, and maintenance of shared rehearsal and recording spaces for members.</div>
+      <div class="cause-progress">
+        <div class="cause-prog-track"><div class="cause-prog-fill" style="width:35%"></div></div>
+        <div class="cause-prog-label">35% of campaign funds</div>
+      </div>
+    </div>
+    <div class="cause-card">
+      <div class="cause-icon">📚</div>
+      <div class="cause-name">Workshops & Education</div>
+      <div class="cause-desc">Music production, performance, and business workshops led by established artists and industry professionals.</div>
+      <div class="cause-progress">
+        <div class="cause-prog-track"><div class="cause-prog-fill" style="width:25%"></div></div>
+        <div class="cause-prog-label">25% of campaign funds</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var sbClient = null;
+var currentUser = null;
+var selectedAmount = 100;
+var anonMode = false;
+var CAMPAIGN_GOAL = 10000;
+
+var DEMO_DONORS = [
+  { name:'Ahmed K.', amount:500, message:'Keep up the amazing work!', created_at: new Date(Date.now()-3600000).toISOString() },
+  { name:'Anonymous', amount:100, message:'', created_at: new Date(Date.now()-7200000).toISOString() },
+  { name:'Sara M.', amount:250, message:'JAAM changed my life as a musician in Jeddah', created_at: new Date(Date.now()-86400000).toISOString() },
+  { name:'Anonymous', amount:50, message:'', created_at: new Date(Date.now()-172800000).toISOString() },
+  { name:'Faisal A.', amount:1000, message:'Here to support the community 🎸', created_at: new Date(Date.now()-259200000).toISOString() },
+];
+
+window.addEventListener('load', async function() {
+  try { sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }
+  catch(e) {}
+
+  if (sbClient) {
+    var res = await sbClient.auth.getSession();
+    if (res.data && res.data.session) {
+      currentUser = res.data.session.user;
+      var mRes = await sbClient.from('members').select('first_name').eq('email', currentUser.email.toLowerCase()).maybeSingle();
+      document.getElementById('nav-name').textContent = (mRes.data && mRes.data.first_name) || currentUser.email;
+    }
+  }
+
+  loadDonors();
+});
+
+async function loadDonors() {
+  var donors = DEMO_DONORS;
+  var total = 0;
+
+  if (sbClient) {
+    var res = await sbClient.from('donations').select('*').order('created_at', {ascending:false}).limit(20);
+    if (res.data && res.data.length) {
+      donors = res.data;
+    }
+  }
+
+  var raised = donors.reduce(function(s,d){ return s + (d.amount||0); }, 0);
+  total = raised;
+  var pct = Math.min(100, Math.round(raised / CAMPAIGN_GOAL * 100));
+  var campaignEnd = new Date('2025-12-31');
+  var daysLeft = Math.max(0, Math.ceil((campaignEnd - Date.now()) / 86400000));
+
+  document.getElementById('goal-raised').textContent = raised.toLocaleString();
+  document.getElementById('donor-count').textContent = donors.length;
+  document.getElementById('days-left').textContent = daysLeft;
+  document.getElementById('pct-funded').textContent = pct + '%';
+  setTimeout(function(){ document.getElementById('progress-fill').style.width = pct + '%'; }, 100);
+
+  var el = document.getElementById('donors-list');
+  if (!donors.length) { el.innerHTML = '<div style="text-align:center;padding:32px 0;">Be the first donor! 💛</div>'; return; }
+  el.innerHTML = donors.map(function(d) {
+    var name = d.anonymous ? 'Anonymous' : (d.name || 'Anonymous');
+    var initials = name === 'Anonymous' ? '?' : name.split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
+    var ago = timeAgo(d.created_at);
+    return '<div class="donor-row">'
+      +'<div class="donor-avatar">'+esc(initials)+'</div>'
+      +'<div class="donor-info"><div class="donor-name">'+esc(name)+'</div>'+(d.message?'<div class="donor-message">'+esc(d.message)+'</div>':'')+'<div class="donor-time">'+ago+'</div></div>'
+      +'<div class="donor-amount">SAR '+d.amount+'</div>'
+      +'</div>';
+  }).join('');
+}
+
+function selectPreset(btn) {
+  document.querySelectorAll('.preset-btn').forEach(function(b){b.classList.remove('selected');});
+  btn.classList.add('selected');
+  selectedAmount = parseInt(btn.dataset.amount);
+  document.getElementById('custom-amount').value = '';
+}
+
+function clearPresets() {
+  document.querySelectorAll('.preset-btn').forEach(function(b){b.classList.remove('selected');});
+  selectedAmount = null;
+}
+
+function toggleAnon() {
+  anonMode = !anonMode;
+  var toggle = document.getElementById('anon-toggle');
+  toggle.classList.toggle('checked', !anonMode);
+  document.getElementById('anon-label').textContent = anonMode ? 'Donate anonymously (name hidden)' : 'Show my name in the donor list';
+}
+
+async function submitDonation() {
+  var customAmt = parseFloat(document.getElementById('custom-amount').value);
+  var amount = customAmt || selectedAmount;
+  if (!amount || amount < 10) { showToast('⚠ Minimum donation is SAR 10','error'); return; }
+
+  var message = document.getElementById('donate-message').value.trim();
+  var name = anonMode ? 'Anonymous' : (currentUser ? currentUser.email : 'Guest');
+
+  if (currentUser) {
+    var mRes = await sbClient.from('members').select('first_name,last_name').eq('email', currentUser.email.toLowerCase()).maybeSingle();
+    if (mRes.data && !anonMode) name = ((mRes.data.first_name||'')+' '+(mRes.data.last_name||'')).trim() || currentUser.email;
+  }
+
+  var btn = document.getElementById('donate-btn');
+  btn.disabled = true; btn.textContent = 'Processing...';
+
+  if (sbClient) {
+    await sbClient.from('donations').insert([{
+      name: name,
+      amount: amount,
+      message: message,
+      anonymous: anonMode,
+      donor_email: currentUser ? currentUser.email : null,
+      created_at: new Date().toISOString()
+    }]);
+  }
+
+  document.getElementById('donate-form').style.display = 'none';
+  document.getElementById('success-amount').textContent = 'SAR ' + amount;
+  document.getElementById('donate-success').classList.add('show');
+  loadDonors();
+}
+
+function timeAgo(iso){ if(!iso)return''; var diff=Date.now()-new Date(iso).getTime(); var min=Math.floor(diff/60000); if(min<1)return'just now'; if(min<60)return min+'m ago'; var h=Math.floor(min/60); if(h<24)return h+'h ago'; var d=Math.floor(h/24); if(d===1)return'yesterday'; if(d<30)return d+'d ago'; return new Date(iso).toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function showToast(msg,type){ var t=document.getElementById('toast'); t.textContent=msg; t.className='toast show'+(type?' '+type:''); clearTimeout(t._t); t._t=setTimeout(function(){t.classList.remove('show');},3500); }
+function doLogout(){ if(sbClient) sbClient.auth.signOut().then(function(){window.location.href='jaam-login.html';}); else window.location.href='jaam-login.html'; }
+</script>
+</body>
+</html>

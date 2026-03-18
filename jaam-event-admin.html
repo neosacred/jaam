@@ -1,0 +1,2163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Event Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,500;0,600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+/* ── Global mobile base ── */
+html { -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+input, select, textarea, button { font-size: 16px !important; } /* prevent iOS zoom on focus */
+@media (max-width: 600px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --black: #0a0a0a;
+  --deep: #0f0f13;
+  --surface: #141418;
+  --panel: #1a1a20;
+  --electric: #FF7A2F;
+  --red: #FF2200;
+  --orange: #FF8C00;
+  --white: #ffffff;
+  --muted: #b8b8cc;
+  --border: rgba(240,240,240,0.15);
+  --success: #00e57a;
+  --warning: #ffd166;
+  --danger: #ff4455;
+}
+
+body {
+  background: var(--black);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  min-height: 100vh;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+  pointer-events: none;
+  z-index: 999;
+}
+
+/* ── NAV ── */
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 48px;
+  background: rgba(10,10,10,0.97);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+nav::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+
+.nav-logo { text-decoration: none; display: flex; align-items: center; gap: 10px; }
+.nav-logo span {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  color: var(--electric);
+  letter-spacing: 0.2em;
+  margin-left: 12px;
+}
+
+.nav-right { display: flex; align-items: center; gap: 20px; }
+
+.nav-link {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.nav-link:hover { color: var(--electric); }
+
+.logout-btn {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.logout-btn:hover { border-color: var(--red); color: var(--red); }
+
+/* ── LOADING ── */
+.loading-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 72px);
+  flex-direction: column;
+  gap: 16px;
+}
+.big-spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--electric);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-screen p {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.main { display: none; }
+.main.show { display: block; }
+
+/* ── STATS ── */
+.stats-bar {
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
+  padding: 24px 48px;
+  display: flex;
+  gap: 48px;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+}
+.stats-bar::after {
+  content: 'EVENTS';
+  position: absolute;
+  right: 48px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 80px;
+  color: rgba(255,122,47,0.04);
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  line-height: 1;
+}
+.stat-item { display: flex; flex-direction: column; gap: 4px; }
+.stat-number {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 42px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: var(--electric);
+}
+.stat-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.stat-divider { width: 1px; height: 40px; background: var(--border); }
+
+/* ── TOOLBAR ── */
+.toolbar {
+  padding: 20px 48px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.toolbar-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  flex: 1;
+}
+
+.add-event-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: var(--electric);
+  color: var(--black);
+  border: none;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: background 0.2s;
+  clip-path: polygon(6px 0%, 100% 0%, calc(100% - 6px) 100%, 0% 100%);
+}
+.add-event-btn:hover { background: #fff; }
+
+/* ── EVENT TABLE ── */
+/* ── Event Cards Grid ── */
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  padding: 24px 32px 40px;
+}
+.event-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.07);
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+}
+.event-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+  border-color: rgba(255,122,47,0.3);
+}
+.event-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--red), var(--electric));
+  z-index: 2;
+}
+.event-card-img {
+  height: 110px;
+  background: var(--panel);
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  flex-shrink: 0;
+}
+.event-card-img-placeholder {
+  height: 110px;
+  background: linear-gradient(135deg, #1a1a20, #0f0f13);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 48px; letter-spacing: 6px;
+  color: rgba(255,122,47,0.08);
+  flex-shrink: 0;
+}
+.event-card-img::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0; height: 50px;
+  background: linear-gradient(transparent, var(--surface));
+}
+.event-card-status-badge {
+  position: absolute;
+  top: 10px; right: 10px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
+  padding: 3px 8px; z-index: 3;
+  border: 1px solid;
+}
+.event-card-status-badge.active    { color: var(--success); border-color: rgba(0,229,122,0.4); background: rgba(0,229,122,0.1); }
+.event-card-status-badge.draft     { color: var(--muted);   border-color: rgba(255,255,255,0.15); background: rgba(0,0,0,0.4); }
+.event-card-status-badge.sold-out  { color: var(--red);     border-color: rgba(255,34,0,0.4); background: rgba(255,34,0,0.1); }
+.event-card-status-badge.past      { color: var(--muted);   border-color: rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); }
+
+.event-card-body { padding: 14px 16px 12px; flex: 1; min-width: 0; }
+.event-card-category {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--electric); margin-bottom: 5px;
+}
+.event-card-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 20px; letter-spacing: 0.04em; line-height: 1.1;
+  color: var(--white); margin-bottom: 8px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.event-card-meta {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; color: var(--muted); letter-spacing: 0.06em;
+  margin-bottom: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.event-card-capacity {
+  margin-top: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.event-card-cap-bar {
+  flex: 1; height: 2px; background: rgba(255,255,255,0.08);
+}
+.event-card-cap-fill {
+  height: 100%;
+  background: var(--electric);
+  transition: width 0.4s ease;
+}
+.event-card-cap-fill.high { background: var(--warning); }
+.event-card-cap-fill.full { background: var(--danger); }
+.event-card-cap-text {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; color: var(--muted); letter-spacing: 0.06em; flex-shrink: 0;
+}
+
+.event-card-footer {
+  display: flex; gap: 0;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+.event-card-action {
+  flex: 1; padding: 9px 4px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+  background: transparent; border: none; border-right: 1px solid rgba(255,255,255,0.06);
+  color: var(--muted); cursor: pointer; transition: all 0.2s; text-align: center;
+}
+.event-card-action:last-child { border-right: none; }
+.event-card-action:hover { background: rgba(255,255,255,0.04); color: var(--white); }
+.event-card-action.edit:hover  { color: var(--electric); }
+.event-card-action.share:hover { color: #00b4d8; }
+.event-card-action.attend:hover { color: var(--success); }
+.event-card-action.del:hover   { color: var(--danger); }
+
+/* Edit hint overlay on hover */
+.event-card-edit-hint {
+  position: absolute;
+  inset: 0; z-index: 4;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,122,47,0.08);
+  opacity: 0; transition: opacity 0.2s;
+  pointer-events: none;
+}
+.event-card:hover .event-card-edit-hint { opacity: 1; }
+.event-card-edit-hint-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--electric); padding: 6px 14px;
+  border: 1px solid rgba(255,122,47,0.4);
+  background: rgba(0,0,0,0.7);
+  pointer-events: none;
+  position: absolute;
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+}
+
+.events-empty-state {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 80px 24px; gap: 16px; text-align: center;
+}
+.events-empty-icon { font-size: 48px; }
+.events-empty-text {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  .events-grid { grid-template-columns: 1fr; padding: 12px; gap: 10px; }
+}
+
+.table-wrap { display: none; } /* replaced by events-grid */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--border);
+}
+
+thead {
+  background: var(--deep);
+}
+
+th {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 14px 18px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+td {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+tr:last-child td { border-bottom: none; }
+tbody tr { background: var(--surface); transition: background 0.15s; }
+tbody tr:hover { background: var(--panel); }
+
+.event-name-cell {
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.event-category {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--electric);
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+.progress-bar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 120px;
+}
+
+.progress-bar {
+  flex: 1;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--electric);
+  transition: width 0.6s ease;
+}
+
+.progress-fill.full { background: var(--red); }
+.progress-fill.high { background: var(--orange); }
+
+.progress-text {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.price-cell { font-family: 'Bebas Neue', sans-serif; font-size: 20px; color: var(--electric); }
+.price-cell.free { color: var(--success); }
+
+.status-badge {
+  display: inline-block;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border: 1px solid;
+}
+.status-badge.active { color: var(--success); border-color: rgba(0,229,122,0.3); background: rgba(0,229,122,0.06); }
+.status-badge.sold-out { color: var(--danger); border-color: rgba(255,68,85,0.3); background: rgba(255,68,85,0.06); }
+.status-badge.draft { color: var(--muted); border-color: var(--border); }
+.status-badge.past { color: var(--muted); border-color: var(--border); opacity: 0.5; }
+
+.action-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.action-btn.share-btn:hover { border-color: #00b4d8; color: #00b4d8; }
+
+/* ── Share Modal ── */
+.share-modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.92);
+  z-index: 800; display: none;
+  align-items: center; justify-content: center;
+  padding: 20px;
+  backdrop-filter: blur(6px);
+}
+.share-modal-overlay.show { display: flex; }
+.share-modal {
+  background: #0f0f13;
+  border: 1px solid rgba(255,122,47,0.3);
+  width: 100%; max-width: 520px;
+  position: relative;
+  animation: slideUp 0.3s ease both;
+}
+@keyframes slideUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+.share-modal::before {
+  content: ''; position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+.share-modal-close {
+  position: absolute; top: 14px; right: 14px;
+  width: 30px; height: 30px; line-height: 30px;
+  text-align: center; cursor: pointer;
+  background: rgba(255,255,255,0.07);
+  border: 1px solid rgba(255,255,255,0.12);
+  color: var(--white); font-size: 16px;
+  transition: background 0.2s;
+}
+.share-modal-close:hover { background: rgba(255,34,0,0.2); }
+.share-modal-header { padding: 24px 24px 0; }
+.share-modal-eyebrow {
+  font-family: 'Share Tech Mono', monospace; font-size: 10px;
+  letter-spacing: 0.2em; text-transform: uppercase;
+  color: #00b4d8; margin-bottom: 6px;
+}
+.share-modal-title {
+  font-family: 'Bebas Neue', sans-serif; font-size: 26px;
+  letter-spacing: 0.04em; color: var(--white); line-height: 1.1;
+}
+.share-modal-body { padding: 20px 24px 28px; }
+
+/* Event preview card inside share modal */
+.share-event-preview {
+  position: relative; height: 120px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden; margin-bottom: 20px;
+  display: flex; align-items: flex-end;
+}
+.share-event-bg {
+  position: absolute; inset: 0;
+  background-size: cover; background-position: center;
+  opacity: 0.35; filter: blur(1px) saturate(1.5);
+}
+.share-event-info {
+  position: relative; z-index: 1;
+  padding: 12px 16px;
+  background: linear-gradient(transparent, rgba(0,0,0,0.85));
+  width: 100%;
+}
+.share-event-name {
+  font-family: 'Bebas Neue', sans-serif; font-size: 20px;
+  letter-spacing: 0.05em; color: var(--white);
+}
+.share-event-meta {
+  font-family: 'Share Tech Mono', monospace; font-size: 10px;
+  letter-spacing: 0.1em; color: var(--muted); margin-top: 2px;
+}
+
+.share-section-label {
+  font-family: 'Share Tech Mono', monospace; font-size: 10px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 8px;
+}
+
+/* Link row */
+.share-link-row {
+  display: flex; gap: 8px; align-items: stretch; margin-bottom: 20px;
+}
+.share-link-input {
+  flex: 1; background: var(--black);
+  border: 1px solid var(--border);
+  color: var(--muted); font-family: 'Share Tech Mono', monospace;
+  font-size: 11px; padding: 10px 12px; outline: none;
+  letter-spacing: 0.06em; cursor: text;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-bottom: 0 !important;
+}
+.share-copy-btn {
+  padding: 10px 16px; background: var(--electric); color: var(--black);
+  border: none; font-family: 'Share Tech Mono', monospace;
+  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+  cursor: pointer; font-weight: 700; white-space: nowrap;
+  transition: opacity 0.2s; flex-shrink: 0;
+}
+.share-copy-btn:hover { opacity: 0.85; }
+.share-copy-btn.copied { background: var(--success); }
+
+/* QR + actions row */
+.share-bottom-row {
+  display: flex; gap: 20px; align-items: flex-start;
+}
+.share-qr-wrap {
+  width: 120px; height: 120px; flex-shrink: 0;
+  background: #fff; display: flex;
+  align-items: center; justify-content: center;
+}
+.share-qr-wrap canvas, .share-qr-wrap img {
+  width: 120px !important; height: 120px !important; display: block;
+}
+.share-actions { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.share-action-btn {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; background: transparent;
+  border: 1px solid var(--border); color: var(--muted);
+  font-family: 'Share Tech Mono', monospace; font-size: 11px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  cursor: pointer; text-decoration: none; transition: all 0.2s;
+  width: 100%; text-align: left;
+}
+.share-action-btn:hover { border-color: var(--electric); color: var(--electric); }
+.share-action-btn .ico { font-size: 14px; }
+.share-qr-label {
+  font-family: 'Share Tech Mono', monospace; font-size: 9px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted); text-align: center; margin-top: 6px;
+}
+
+.action-btn {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.action-btn:hover { border-color: var(--electric); color: var(--electric); }
+.action-btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+.action-btn.view-btn:hover { border-color: var(--success); color: var(--success); }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(8px);
+  z-index: 500;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.show { display: flex; }
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  width: 100%;
+  max-width: 620px;
+  max-height: 92vh;
+  overflow-y: auto;
+  position: relative;
+  animation: fadeUp 0.3s ease both;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.modal::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+
+.modal-close {
+  position: absolute;
+  top: 16px; right: 20px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 20px;
+  cursor: pointer;
+  z-index: 2;
+  transition: color 0.2s;
+}
+.modal-close:hover { color: var(--white); }
+
+.modal-header {
+  padding: 32px 36px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-eyebrow {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 8px;
+}
+
+.modal-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 36px;
+  letter-spacing: 0.05em;
+}
+
+.modal-body { padding: 28px 36px 36px; }
+
+label {
+  display: block;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="datetime-local"],
+select,
+textarea {
+  width: 100%;
+  background: var(--black);
+  border: 1px solid var(--border);
+  border-bottom: 1px solid rgba(240,240,240,0.2);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  font-size: 15px;
+  padding: 13px 16px;
+  outline: none;
+  transition: border-color 0.2s;
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  margin-bottom: 16px;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--electric); }
+textarea { resize: vertical; min-height: 80px; }
+
+.image-upload-wrap {
+  position: relative;
+  border: 1px dashed var(--border);
+  background: var(--deep);
+  padding: 0;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+.image-upload-wrap:hover { border-color: var(--electric); }
+.image-preview {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  display: none;
+}
+.image-preview.show { display: block; }
+.image-upload-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 140px;
+  gap: 8px;
+  cursor: pointer;
+}
+.image-upload-inner.hidden { display: none; }
+.image-upload-icon { font-size: 28px; }
+.image-upload-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.image-upload-hint {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: rgba(255,255,255,0.2);
+  letter-spacing: 0.1em;
+}
+
+/* ── Image position editor ── */
+.img-editor {
+  display: none;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid rgba(255,122,47,0.3);
+  background: var(--deep);
+  margin-bottom: 2px;
+}
+.img-editor.show { display: flex; }
+
+.img-editor-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--electric); padding: 6px 10px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.img-editor-hint {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; color: var(--muted); letter-spacing: 0.06em;
+}
+
+/* The ticket-shaped preview canvas */
+.img-ticket-preview {
+  position: relative;
+  width: 100%;
+  height: 90px;           /* matches ticket banner height */
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  background: #000;
+}
+.img-ticket-preview:active { cursor: grabbing; }
+.img-ticket-preview-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+/* Gradient overlay — matches ticket */
+.img-ticket-preview::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 60px;
+  background: linear-gradient(transparent, rgba(17,17,21,0.9));
+  pointer-events: none;
+  z-index: 1;
+}
+/* Mock ticket text overlay so user sees final result */
+.img-ticket-preview-overlay {
+  position: absolute;
+  bottom: 10px; left: 14px;
+  z-index: 2; pointer-events: none;
+}
+.img-preview-category {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 8px; letter-spacing: 0.18em; color: #FF7A2F;
+  text-transform: uppercase;
+}
+.img-preview-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px; letter-spacing: 1px; color: #fff; line-height: 1;
+}
+
+.img-editor-controls {
+  padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 8px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  background: rgba(0,0,0,0.3);
+}
+.img-control-row {
+  display: flex; align-items: center; gap: 10px;
+}
+.img-control-lbl {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--muted); flex-shrink: 0; width: 36px;
+}
+.img-zoom-slider {
+  flex: 1;
+  -webkit-appearance: none; appearance: none;
+  height: 2px; background: rgba(255,255,255,0.15); outline: none; cursor: pointer;
+}
+.img-zoom-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px;
+  background: var(--electric); border-radius: 50%; cursor: grab;
+}
+.img-zoom-slider::-moz-range-thumb {
+  width: 14px; height: 14px;
+  background: var(--electric); border-radius: 50%; border: none; cursor: grab;
+}
+.img-zoom-val {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; color: var(--electric); width: 32px; text-align: right;
+}
+.img-reset-btn {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase;
+  background: transparent; border: 1px solid rgba(255,255,255,0.12);
+  color: var(--muted); padding: 4px 10px; cursor: pointer; transition: all 0.2s;
+  align-self: flex-start;
+}
+.img-reset-btn:hover { border-color: var(--electric); color: var(--electric); }
+.image-url-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+.image-url-row input { flex: 1; }
+.image-url-btn {
+  padding: 10px 14px;
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+.image-url-btn:hover { border-color: var(--electric); color: var(--electric); }
+.image-clear-btn {
+  position: absolute;
+  top: 8px; right: 8px;
+  background: rgba(0,0,0,0.7);
+  border: 1px solid var(--border);
+  color: var(--white);
+  width: 28px; height: 28px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 12px;
+  z-index: 2;
+}
+.image-clear-btn.show { display: flex; }
+input::placeholder { color: rgba(255,255,255,0.3); }
+
+select option { background: var(--black); }
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.form-row-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+}
+
+.alert {
+  padding: 12px 16px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+  margin-bottom: 20px;
+  display: none;
+}
+.alert.show { display: block; }
+.alert.error { background: rgba(255,68,85,0.08); border: 1px solid rgba(255,68,85,0.3); color: #ff6677; }
+.alert.success { background: rgba(0,229,122,0.06); border: 1px solid rgba(0,229,122,0.25); color: var(--success); }
+
+.save-btn {
+  width: 100%;
+  background: var(--electric);
+  color: var(--black);
+  border: none;
+  padding: 16px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.15em;
+  cursor: pointer;
+  transition: background 0.2s;
+  clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.save-btn:hover { background: #fff; }
+.save-btn:disabled { opacity: 0.4; cursor: not-allowed; clip-path: none; }
+
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(0,0,0,0.3);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+.save-btn.loading .spinner { display: block; }
+
+/* Attendees panel */
+.attendees-table { width: 100%; border-collapse: collapse; }
+.attendees-table th {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.attendees-table td { padding: 12px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.attendees-table tr:last-child td { border-bottom: none; }
+
+/* ── EMPTY ── */
+.empty-row td {
+  text-align: center;
+  padding: 60px;
+  color: var(--muted);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+@media (max-width: 900px) {
+  nav { padding: 12px 20px; }
+  .nav-links { gap: 8px; }
+  .nav-links a { font-size: 10px; padding: 5px 10px; }
+  .stats-bar { padding: 16px 20px; gap: 16px; overflow-x: auto; flex-wrap: nowrap; }
+  .stat-number { font-size: 28px; }
+  .toolbar { padding: 14px 20px; }
+  .events-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); padding: 16px 20px; }
+  .modal { max-width: 100%; width: calc(100vw - 24px); max-height: 95vh; overflow-y: auto; margin: 12px; }
+  .modal-header { padding: 20px 16px 14px; }
+  .form-row { grid-template-columns: 1fr; }
+  .img-editor { max-width: 100%; }
+  /* ── Event Cards Grid ── */
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  padding: 24px 32px 40px;
+}
+.event-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid rgba(255,255,255,0.07);
+  overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+}
+.event-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+  border-color: rgba(255,122,47,0.3);
+}
+.event-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--red), var(--electric));
+  z-index: 2;
+}
+.event-card-img {
+  height: 110px;
+  background: var(--panel);
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  flex-shrink: 0;
+}
+.event-card-img-placeholder {
+  height: 110px;
+  background: linear-gradient(135deg, #1a1a20, #0f0f13);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 48px; letter-spacing: 6px;
+  color: rgba(255,122,47,0.08);
+  flex-shrink: 0;
+}
+.event-card-img::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0; height: 50px;
+  background: linear-gradient(transparent, var(--surface));
+}
+.event-card-status-badge {
+  position: absolute;
+  top: 10px; right: 10px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
+  padding: 3px 8px; z-index: 3;
+  border: 1px solid;
+}
+.event-card-status-badge.active    { color: var(--success); border-color: rgba(0,229,122,0.4); background: rgba(0,229,122,0.1); }
+.event-card-status-badge.draft     { color: var(--muted);   border-color: rgba(255,255,255,0.15); background: rgba(0,0,0,0.4); }
+.event-card-status-badge.sold-out  { color: var(--red);     border-color: rgba(255,34,0,0.4); background: rgba(255,34,0,0.1); }
+.event-card-status-badge.past      { color: var(--muted);   border-color: rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); }
+
+.event-card-body { padding: 14px 16px 12px; flex: 1; min-width: 0; }
+.event-card-category {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--electric); margin-bottom: 5px;
+}
+.event-card-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 20px; letter-spacing: 0.04em; line-height: 1.1;
+  color: var(--white); margin-bottom: 8px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.event-card-meta {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; color: var(--muted); letter-spacing: 0.06em;
+  margin-bottom: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.event-card-capacity {
+  margin-top: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.event-card-cap-bar {
+  flex: 1; height: 2px; background: rgba(255,255,255,0.08);
+}
+.event-card-cap-fill {
+  height: 100%;
+  background: var(--electric);
+  transition: width 0.4s ease;
+}
+.event-card-cap-fill.high { background: var(--warning); }
+.event-card-cap-fill.full { background: var(--danger); }
+.event-card-cap-text {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; color: var(--muted); letter-spacing: 0.06em; flex-shrink: 0;
+}
+
+.event-card-footer {
+  display: flex; gap: 0;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+.event-card-action {
+  flex: 1; padding: 9px 4px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase;
+  background: transparent; border: none; border-right: 1px solid rgba(255,255,255,0.06);
+  color: var(--muted); cursor: pointer; transition: all 0.2s; text-align: center;
+}
+.event-card-action:last-child { border-right: none; }
+.event-card-action:hover { background: rgba(255,255,255,0.04); color: var(--white); }
+.event-card-action.edit:hover  { color: var(--electric); }
+.event-card-action.share:hover { color: #00b4d8; }
+.event-card-action.attend:hover { color: var(--success); }
+.event-card-action.del:hover   { color: var(--danger); }
+
+/* Edit hint overlay on hover */
+.event-card-edit-hint {
+  position: absolute;
+  inset: 0; z-index: 4;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,122,47,0.08);
+  opacity: 0; transition: opacity 0.2s;
+  pointer-events: none;
+}
+.event-card:hover .event-card-edit-hint { opacity: 1; }
+.event-card-edit-hint-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--electric); padding: 6px 14px;
+  border: 1px solid rgba(255,122,47,0.4);
+  background: rgba(0,0,0,0.7);
+  pointer-events: none;
+  position: absolute;
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+}
+
+.events-empty-state {
+  grid-column: 1 / -1;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 80px 24px; gap: 16px; text-align: center;
+}
+.events-empty-icon { font-size: 48px; }
+.events-empty-text {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--muted);
+}
+
+@media (max-width: 600px) {
+  .events-grid { grid-template-columns: 1fr; padding: 12px; gap: 10px; }
+}
+
+.table-wrap { padding: 20px; }
+  .form-row-2, .form-row-3 { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  nav { padding: 10px 12px; }
+  .nav-links a:not(.logout-btn):not([href*="admin"]) { display: none; }
+  .nav-logo img { height: 30px; }
+  .stats-bar { gap: 12px; }
+  .stat-number { font-size: 22px; }
+  .stat-label { font-size: 8px; }
+  .toolbar { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .add-event-btn { width: 100%; text-align: center; justify-content: center; }
+  .events-grid { grid-template-columns: 1fr; padding: 10px 12px; gap: 10px; }
+  .event-card-title { font-size: 18px; }
+  .event-card-footer { overflow-x: auto; }
+  .event-card-action { font-size: 8px; padding: 8px 6px; flex-shrink: 0; }
+  .modal { width: calc(100vw - 16px); }
+  .modal-body { padding: 16px; }
+  .form-group { margin-bottom: 12px; }
+  .attendees-modal .modal { max-height: 90vh; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="jaam-membership.html" class="nav-logo">
+    <img src="JAM.png" alt="JAAM" style="height:40px;width:auto;display:block;mix-blend-mode:screen;">
+    <span>Event Manager</span>
+  </a>
+  <div class="nav-right">
+    <a href="jaam-admin.html" class="nav-link">← Admin Panel</a>
+    <a href="jaam-events.html" class="nav-link">View Events Page</a>
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+  </div>
+</nav>
+
+<div class="loading-screen" id="loading-screen">
+  <div class="big-spinner"></div>
+  <p>Loading events...</p>
+</div>
+
+<div class="main" id="main">
+
+  <div class="stats-bar">
+    <div class="stat-item">
+      <div class="stat-number" id="stat-total">—</div>
+      <div class="stat-label">Total Events</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <div class="stat-number" id="stat-upcoming">—</div>
+      <div class="stat-label">Upcoming</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <div class="stat-number" id="stat-tickets">—</div>
+      <div class="stat-label">Tickets Sold</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <div class="stat-number" id="stat-revenue">—</div>
+      <div class="stat-label">Revenue (SAR)</div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-title">All Events</div>
+    <a href="jaam-event-editor.html" class="add-event-btn" style="text-decoration:none;display:inline-flex;align-items:center;">+ Create Event</a>
+  </div>
+
+  <div class="events-grid" id="events-grid">
+    <div class="events-empty-state">
+      <div class="events-empty-icon">⏳</div>
+      <div class="events-empty-text">Loading events...</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Create/Edit Event Modal -->
+<div class="modal-overlay" id="event-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('event-modal')">✕</button>
+    <div class="modal-header">
+      <div class="modal-eyebrow" id="modal-mode-label">New Event</div>
+      <div class="modal-title" id="modal-form-title">Create Event</div>
+    </div>
+    <div class="modal-body">
+      <div class="alert error" id="form-error"></div>
+      <div class="alert success" id="form-success"></div>
+
+      <input type="hidden" id="edit-id">
+
+      <div class="form-group">
+        <label>Event Title *</label>
+        <input type="text" id="f-title" placeholder="e.g. Summer Showcase Vol. 4">
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label>Category</label>
+          <select id="f-category">
+            <option>Open Mic</option>
+            <option>Showcase</option>
+            <option>Workshop</option>
+            <option>Electronic</option>
+            <option>Acoustic</option>
+            <option>Gala</option>
+            <option>Concert</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label>Date & Time * <span style="color:var(--electric);font-size:9px;letter-spacing:0;">(date + time required)</span></label>
+          <input type="datetime-local" id="f-datetime" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Venue Name *</label>
+        <input type="text" id="f-venue" placeholder="e.g. Al Balad Cultural Center">
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label>City</label>
+          <input type="text" id="f-city" placeholder="Jeddah">
+        </div>
+        <div>
+          <label>Country</label>
+          <input type="text" id="f-country" placeholder="Saudi Arabia">
+        </div>
+      </div>
+
+      <div class="form-row-3">
+        <div>
+          <label>Price (SAR)</label>
+          <input type="number" id="f-price" placeholder="0 = Free" min="0" value="0">
+        </div>
+        <div>
+          <label>Capacity</label>
+          <input type="number" id="f-capacity" placeholder="100" min="1">
+        </div>
+        <div>
+          <label>Status</label>
+          <select id="f-status">
+            <option value="active">Active</option>
+            <option value="draft">Draft</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="f-description" placeholder="Describe the event..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Event Cover Image</label>
+
+        <div class="image-upload-wrap" id="image-wrap" onclick="document.getElementById('f-image-file').click()">
+          <img class="image-preview" id="image-preview" src="" alt="Event cover">
+          <button class="image-clear-btn" id="image-clear-btn" onclick="clearEventImage(event)">✕</button>
+          <div class="image-upload-inner" id="image-upload-inner">
+            <div class="image-upload-icon">🖼</div>
+            <div class="image-upload-label">Click to upload image</div>
+            <div class="image-upload-hint">JPG, PNG, WEBP · max 5MB</div>
+          </div>
+        </div>
+        <div class="image-url-row">
+          <input type="text" id="f-image-url" placeholder="Or paste an image URL...">
+          <button class="image-url-btn" onclick="applyImageUrl()">USE URL</button>
+        </div>
+        <input type="file" id="f-image-file" accept="image/*" style="display:none">
+      </div>
+
+      <button class="save-btn" id="save-btn" onclick="saveEvent()">
+        <div class="spinner"></div>
+        <span id="save-btn-text">CREATE EVENT</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Attendees Modal -->
+<div class="modal-overlay" id="attendees-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('attendees-modal')">✕</button>
+    <div class="modal-header">
+      <div class="modal-eyebrow">Attendees</div>
+      <div class="modal-title" id="attendees-event-name">—</div>
+    </div>
+    <div class="modal-body">
+      <table class="attendees-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Tickets</th>
+            <th>Ticket Code</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="attendees-tbody">
+          <tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted);font-family:Share Tech Mono,monospace;font-size:12px;">No bookings yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+var sbClient = null;
+var allEvents = [];
+var editingId = null;
+
+// Global card action helpers — called directly from onclick attributes
+window._jaamStop = function(e) { if (e) { e.stopPropagation(); e.preventDefault && e.preventDefault(); } };
+window._jaamEdit = function(id) {
+  window.location.href = 'jaam-event-editor.html?event_id=' + id;
+};
+window._jaamShare = function(id) {
+  var idx = allEvents.findIndex(function(e) { return String(e.id) === String(id); });
+  if (idx > -1) shareEvent(idx);
+};
+window._jaamAttend = function(id) {
+  var idx = allEvents.findIndex(function(e) { return String(e.id) === String(id); });
+  if (idx > -1) viewAttendees(idx);
+};
+window._jaamDelete = function(id) {
+  var idx = allEvents.findIndex(function(e) { return String(e.id) === String(id); });
+  if (idx > -1) deleteEvent(idx);
+};
+
+window.addEventListener('load', function() {
+  try {
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    sbClient.auth.getSession().then(function(res) {
+      if (!res.data || !res.data.session) { window.location.href = 'jaam-login.html'; return; }
+      var email = res.data.session.user.email;
+      // NOTE: This is a client-side admin check only. For production security,
+      // enforce admin access in Supabase via RLS policies using auth.email().
+      // See jaam-admin.html for the full policy examples.
+      if (!ADMIN_EMAILS.includes(email)) { window.location.href = 'jaam-profile.html'; return; }
+      loadEvents();
+    });
+  } catch(e) {
+    loadEvents();
+  }
+});
+
+function loadEvents() {
+  if (!sbClient) { useDemoEvents(); return; }
+  sbClient.from('events').select('*').order('event_date', { ascending: true })
+    .then(function(res) {
+      if (res.error) { useDemoEvents(); return; }
+      allEvents = res.data || [];
+      renderAll();
+    }).catch(useDemoEvents);
+}
+
+function useDemoEvents() {
+  allEvents = [
+    { id: 1, title: 'JAAM Open Mic Night', venue: 'The Underground Stage', location: 'Jeddah, Saudi Arabia', event_date: '2026-03-15T20:00:00', price: 0, capacity: 100, tickets_sold: 42, category: 'Open Mic', status: 'active', description: 'Monthly open mic night.' },
+    { id: 2, title: 'Summer Showcase Vol. 3', venue: 'Al Balad Cultural Center', location: 'Jeddah, Saudi Arabia', event_date: '2026-03-28T19:30:00', price: 75, capacity: 200, tickets_sold: 156, category: 'Showcase', status: 'active', description: 'Annual summer showcase.' },
+    { id: 3, title: 'Electronic Futures', venue: 'Warehouse 7', location: 'Riyadh, Saudi Arabia', event_date: '2026-04-05T22:00:00', price: 120, capacity: 300, tickets_sold: 300, category: 'Electronic', status: 'active', description: 'Electronic music night.' },
+    { id: 4, title: 'Acoustic Sessions', venue: 'Café Tawlet', location: 'Jeddah, Saudi Arabia', event_date: '2026-04-12T18:00:00', price: 0, capacity: 50, tickets_sold: 12, category: 'Acoustic', status: 'active', description: 'Intimate acoustic session.' },
+    { id: 5, title: 'JAAM Annual Gala', venue: 'Rosewood Hotel Ballroom', location: 'Jeddah, Saudi Arabia', event_date: '2026-05-01T19:00:00', price: 350, capacity: 150, tickets_sold: 80, category: 'Gala', status: 'active', description: 'Black-tie gala.' },
+    { id: 6, title: 'Beat Lab Workshop', venue: 'JAAM HQ', location: 'Jeddah, Saudi Arabia', event_date: '2026-05-15T15:00:00', price: 50, capacity: 20, tickets_sold: 8, category: 'Workshop', status: 'draft', description: 'Beat production workshop.' },
+  ];
+  renderAll();
+}
+
+function renderAll() {
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('main').classList.add('show');
+  updateStats();
+  renderTable();
+}
+
+function updateStats() {
+  var now = new Date();
+  var upcoming = allEvents.filter(function(e) { return new Date(e.event_date) > now; }).length;
+  var totalTickets = allEvents.reduce(function(s, e) { return s + (e.tickets_sold || 0); }, 0);
+  var revenue = allEvents.reduce(function(s, e) { return s + ((e.tickets_sold || 0) * (e.price || 0)); }, 0);
+
+  document.getElementById('stat-total').textContent = allEvents.length;
+  document.getElementById('stat-upcoming').textContent = upcoming;
+  document.getElementById('stat-tickets').textContent = totalTickets.toLocaleString();
+  document.getElementById('stat-revenue').textContent = revenue.toLocaleString();
+}
+
+function renderTable() {
+  var now   = new Date();
+  var grid  = document.getElementById('events-grid');
+
+  if (allEvents.length === 0) {
+    grid.innerHTML =
+      '<div class="events-empty-state">' +
+        '<div class="events-empty-icon">🎟️</div>' +
+        '<div class="events-empty-text">No events yet — create your first one!</div>' +
+      '</div>';
+    return;
+  }
+
+  var html = '';
+  allEvents.forEach(function(e, i) {
+    var date     = new Date(e.event_date);
+    var dateStr  = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+    var timeStr  = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    var sold     = e.tickets_sold || 0;
+    var cap      = e.capacity || 1;
+    var pct      = Math.min(100, Math.round(sold / cap * 100));
+    var fillCls  = pct >= 100 ? 'full' : pct >= 75 ? 'high' : '';
+    var isFree   = e.price === 0;
+    var isPast   = date < now;
+    var isSoldOut = sold >= cap;
+    var statusVal = isPast ? 'past' : (isSoldOut ? 'sold-out' : (e.status || 'active'));
+    var statusLabel = { active: 'Active', draft: 'Draft', 'sold-out': 'Sold Out', past: 'Past' }[statusVal] || statusVal;
+
+    // Parse image + position
+    var rawUrl  = e.image_url || '';
+    var posMatch = rawUrl.match(/#pos=([\d.]+),([\d.]+),([\d.]+)/);
+    var cleanUrl = rawUrl.split('#')[0];
+    var bgSize   = posMatch ? posMatch[3] + '%' : '150%';
+    var bgPos    = posMatch ? posMatch[1] + '% ' + posMatch[2] + '%' : '50% 50%';
+
+    var imgSection = cleanUrl
+      ? '<div class="event-card-img" style="background-image:url(' + cleanUrl + ');background-size:' + bgSize + ';background-position:' + bgPos + ';">' +
+          '<span class="event-card-status-badge ' + statusVal + '">' + statusLabel + '</span>' +
+        '</div>'
+      : '<div class="event-card-img-placeholder">JAAM' +
+          '<span class="event-card-status-badge ' + statusVal + '" style="top:10px;right:10px;position:absolute;">' + statusLabel + '</span>' +
+        '</div>';
+
+    var eid = e.id;
+    html +=
+      '<div class="event-card" onclick="window._jaamEdit(' + JSON.stringify(eid) + ')">' +
+        imgSection +
+        '<div class="event-card-edit-hint"><div class="event-card-edit-hint-label">✏ Edit Event</div></div>' +
+        '<div class="event-card-body">' +
+          '<div class="event-card-category">' + esc(e.category || '') + '</div>' +
+          '<div class="event-card-title">' + esc(e.title) + '</div>' +
+          '<div class="event-card-meta">📅 ' + dateStr + ' · ' + timeStr + '</div>' +
+          '<div class="event-card-meta">📍 ' + esc(e.venue || '—') + '</div>' +
+          '<div class="event-card-meta">' + (isFree ? '🎟 Free' : '🎟 SAR ' + e.price) + '</div>' +
+          '<div class="event-card-capacity">' +
+            '<div class="event-card-cap-bar"><div class="event-card-cap-fill ' + fillCls + '" style="width:' + pct + '%"></div></div>' +
+            '<span class="event-card-cap-text">' + sold + '/' + cap + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="event-card-footer" onclick="window._jaamStop(arguments[0]||window.event)">' +
+          '<button class="event-card-action edit"   onclick="window._jaamEdit(' + JSON.stringify(eid) + ')">✏ Edit</button>' +
+          '<button class="event-card-action share"  onclick="window._jaamShare(' + JSON.stringify(eid) + ')">🔗 Share</button>' +
+          '<button class="event-card-action attend" onclick="window._jaamAttend(' + JSON.stringify(eid) + ')">👥 Guests</button>' +
+          '<button class="event-card-action del"    onclick="window._jaamDelete(' + JSON.stringify(eid) + ')">✕ Delete</button>' +
+        '</div>' +
+      '</div>';
+  });
+
+  grid.innerHTML = html;
+}
+
+// Delegated click handler for all card actions
+document.addEventListener('click', function(ev) {
+  var el = ev.target.closest('[data-card-action]');
+  if (!el) return;
+
+  var action = el.dataset.cardAction;
+  var id     = String(el.dataset.cardId);
+
+  // If click came from a button, stop it bubbling to the card div
+  if (el.tagName === 'BUTTON') ev.stopPropagation();
+
+  if (action === 'edit')   { editEventById(id); return; }
+
+  var idx = allEvents.findIndex(function(e) { return String(e.id) === id; });
+  if (idx === -1) { console.warn('[JAAM] card action: event id not found:', id); return; }
+
+  if (action === 'share')  shareEvent(idx);
+  if (action === 'attend') viewAttendees(idx);
+  if (action === 'delete') deleteEvent(idx);
+});
+
+function editEventById(id) {
+  window.location.href = 'jaam-event-editor.html?event_id=' + id;
+}
+
+
+function openCreateModal() {
+  clearEventImageSilent();
+  document.getElementById('f-image-url').value = '';
+  editingId = null;
+  document.getElementById('modal-mode-label').textContent = 'New Event';
+  document.getElementById('modal-form-title').textContent = 'Create Event';
+  document.getElementById('save-btn-text').textContent = 'CREATE EVENT';
+  document.getElementById('edit-id').value = '';
+  ['f-title','f-venue','f-city','f-country','f-description'].forEach(function(id) { document.getElementById(id).value = ''; });
+  document.getElementById('f-price').value = '0';
+  document.getElementById('f-capacity').value = '';
+  document.getElementById('f-status').value = 'active';
+  document.getElementById('f-category').value = 'Open Mic';
+  document.getElementById('f-datetime').value = '';
+  clearEventImageSilent();
+  document.getElementById('f-image-url').value = '';
+
+  clearAlerts();
+  document.getElementById('event-modal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function editEvent(idx) {
+  var e = allEvents[idx];
+  if (!e) {
+    console.error('[JAAM] editEvent: no event at idx', idx, 'allEvents length:', allEvents.length);
+    return;
+  }
+  console.log('[JAAM] editing event:', e.id, e.title);
+  editingId = e.id;
+
+  document.getElementById('modal-mode-label').textContent = 'Edit Event';
+  document.getElementById('modal-form-title').textContent = 'Edit Event';
+  document.getElementById('save-btn-text').textContent = 'SAVE CHANGES';
+  document.getElementById('edit-id').value = e.id;
+  document.getElementById('f-title').value = e.title || '';
+  document.getElementById('f-category').value = e.category || 'Open Mic';
+  document.getElementById('f-venue').value = e.venue || '';
+  var loc = (e.location || '').split(',');
+  document.getElementById('f-city').value = (loc[0] || '').trim();
+  document.getElementById('f-country').value = (loc[1] || '').trim();
+  document.getElementById('f-price').value = e.price || 0;
+  document.getElementById('f-capacity').value = e.capacity || '';
+  document.getElementById('f-status').value = e.status || 'active';
+  document.getElementById('f-description').value = e.description || '';
+  // Format datetime for input
+  if (e.event_date) {
+    var d = new Date(e.event_date);
+    var iso = d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    document.getElementById('f-datetime').value = iso;
+  }
+
+  // Load image
+  var rawImageUrl = e.image_url || '';
+  // Parse position data from URL fragment if present
+  var posMatch = rawImageUrl.match(/#pos=([\d.]+),([\d.]+),([\d.]+)/);
+  var cleanImageUrl = rawImageUrl.split('#')[0];
+  if (posMatch) {
+    imgPosX = parseFloat(posMatch[1]);
+    imgPosY = parseFloat(posMatch[2]);
+    imgZoom = parseFloat(posMatch[3]);
+    document.getElementById('img-zoom').value = imgZoom;
+    document.getElementById('img-zoom-val').textContent = Math.round(imgZoom) + '%';
+  } else {
+    imgPosX = 50; imgPosY = 50; imgZoom = 150;
+  }
+  document.getElementById('f-image-url').value = cleanImageUrl;
+  if (cleanImageUrl) {
+    setEventImagePreview(cleanImageUrl);
+  } else {
+    clearEventImageSilent();
+  }
+
+  clearAlerts();
+  document.getElementById('event-modal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function saveEvent() {
+  var title = document.getElementById('f-title').value.trim();
+  var venue = document.getElementById('f-venue').value.trim();
+  var datetime = document.getElementById('f-datetime').value;
+  var capacity = parseInt(document.getElementById('f-capacity').value);
+
+  if (!title) { showAlert('form-error', '⚠ Event title is required.', 'error'); return; }
+  if (!venue) { showAlert('form-error', '⚠ Venue name is required.', 'error'); return; }
+  if (!datetime || datetime.length < 16 || isNaN(new Date(datetime).getTime())) {
+    showAlert('form-error', '⚠ Please select a complete date AND time for the event.', 'error');
+    document.getElementById('f-datetime').focus();
+    return;
+  }
+  if (!capacity || capacity < 1) { showAlert('form-error', '⚠ Capacity must be at least 1.', 'error'); return; }
+
+  var city = document.getElementById('f-city').value.trim();
+  var country = document.getElementById('f-country').value.trim();
+  var location = [city, country].filter(Boolean).join(', ');
+
+  var imageUrl = document.getElementById('f-image-url').value.trim() ||
+                (document.getElementById('image-preview').src &&
+                 document.getElementById('image-preview').classList.contains('show')
+                 ? document.getElementById('image-preview').src : '');
+
+  var eventObj = {
+    title: title,
+    category: document.getElementById('f-category').value,
+    venue: venue,
+    location: location,
+    event_date: new Date(datetime).toISOString(),
+    price: parseFloat(document.getElementById('f-price').value) || 0,
+    capacity: capacity,
+    status: document.getElementById('f-status').value,
+    description: document.getElementById('f-description').value.trim(),
+    tickets_sold: 0
+  };
+  // image_url column now exists — include it, with position data encoded
+  if (imageUrl) {
+    // Store clean URL — position/zoom saved as separate fields
+    eventObj.image_url = imageUrl;
+    // Encode position as CSS-ready strings stored in description metadata (no extra columns needed)
+    // We append a position comment at the end of image_url as a fragment marker
+    var posX = document.getElementById('f-image-pos-x').value || '50';
+    var posY = document.getElementById('f-image-pos-y').value || '50';
+    var zoom = document.getElementById('f-image-zoom').value  || '150';
+    // Encode as: url#pos=50,50,150  (posX,posY,zoom)
+    var baseUrl = imageUrl.split('#')[0];
+    eventObj.image_url = baseUrl + '#pos=' + posX + ',' + posY + ',' + zoom;
+  }
+
+  var btn = document.getElementById('save-btn');
+  btn.disabled = true;
+  btn.classList.add('loading');
+
+  if (sbClient) {
+    // Try saving with image_url; if column missing, retry without
+    var query = editingId
+      ? sbClient.from('events').update(eventObj).eq('id', editingId).select()
+      : sbClient.from('events').insert(eventObj).select();
+    query.then(function(res) {
+      btn.disabled = false; btn.classList.remove('loading');
+      if (res.error) { showAlert('form-error', '\u26a0 ' + res.error.message, 'error'); return; }
+      var saved = res.data && res.data[0];
+      var msg = editingId ? '\u2713 Event updated!' : '\u2713 Event created!';
+      if (saved && !editingId) {
+        msg += ' <button onclick="loadEvents(function(){ shareEventById(' + (saved.id) + '); });" style="margin-left:12px;background:none;border:1px solid #00b4d8;color:#00b4d8;font-family:Share Tech Mono,monospace;font-size:10px;letter-spacing:0.12em;padding:3px 10px;cursor:pointer;">&#128279; Share Link</button>';
+      }
+      showAlertHTML('form-success', msg, 'success');
+      loadEvents();
+      setTimeout(function() { closeModal('event-modal'); }, 2500);
+    });
+  } else {
+    // Demo mode: update local array only
+    setTimeout(function() {
+      btn.disabled = false; btn.classList.remove('loading');
+      if (editingId !== null) {
+        var idx = allEvents.findIndex(function(e) { return e.id == editingId; });
+        if (idx > -1) { eventObj.id = editingId; eventObj.tickets_sold = allEvents[idx].tickets_sold || 0; allEvents[idx] = eventObj; }
+      } else {
+        eventObj.id = Date.now();
+        allEvents.push(eventObj);
+      }
+      renderAll();
+      showAlert('form-success', '✓ Event saved! (Demo mode — not persisted)', 'success');
+      setTimeout(function() { closeModal('event-modal'); }, 1200);
+    }, 800);
+  }
+}
+
+function deleteEvent(idx) {
+  var e = allEvents[idx];
+  if (!e) return;
+  if (!confirm('Delete "' + e.title + '"? This cannot be undone.')) return;
+
+  if (sbClient) {
+    sbClient.from('events').delete().eq('id', e.id).then(function() { loadEvents(); });
+  } else {
+    allEvents.splice(idx, 1);
+    renderAll();
+  }
+}
+
+function viewAttendees(idx) {
+  var e = allEvents[idx];
+  if (!e) return;
+  document.getElementById('attendees-event-name').textContent = e.title;
+
+  if (sbClient && !isNaN(parseInt(e.id))) {
+    sbClient.from('bookings').select('*').eq('event_id', e.id).then(function(res) {
+      renderAttendees(res.data || []);
+    });
+  } else {
+    // Demo attendees
+    renderAttendees([
+      { holder_name: 'Lief Sagrado', holder_email: 'neo.sagrado@yahoo.com', quantity: 2, ticket_code: 'JAAM-AB3KF7XP', status: 'confirmed' },
+      { holder_name: 'Jana Malik', holder_email: 'jana@example.com', quantity: 1, ticket_code: 'JAAM-CX8NQ2WR', status: 'confirmed' },
+    ]);
+  }
+
+  document.getElementById('attendees-modal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function renderAttendees(bookings) {
+  var tbody = document.getElementById('attendees-tbody');
+  if (!bookings || bookings.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--muted);font-family:Share Tech Mono,monospace;font-size:12px;">No bookings yet.</td></tr>';
+    return;
+  }
+  var html = '';
+  bookings.forEach(function(b) {
+    html += '<tr>' +
+      '<td>' + esc(b.holder_name || '—') + '</td>' +
+      '<td style="font-size:12px;color:var(--muted);">' + esc(b.holder_email || '—') + '</td>' +
+      '<td style="text-align:center;">' + (b.quantity || 1) + '</td>' +
+      '<td style="font-family:Share Tech Mono,monospace;font-size:11px;color:var(--electric);">' + esc(b.ticket_code || '—') + '</td>' +
+      '<td><span class="status-badge active">' + esc(b.status || 'confirmed') + '</span></td>' +
+    '</tr>';
+  });
+  tbody.innerHTML = html;
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === this) closeModal(this.id);
+  });
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.show').forEach(function(m) { closeModal(m.id); });
+  }
+});
+
+function showAlert(id, msg, type) {
+  var el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = 'alert ' + type + ' show';
+}
+
+function clearAlerts() {
+  document.querySelectorAll('.alert').forEach(function(a) { a.classList.remove('show'); a.textContent = ''; });
+}
+
+function doLogout() {
+  if (sbClient) sbClient.auth.signOut().then(function() { window.location.href = 'jaam-login.html'; });
+  else window.location.href = 'jaam-login.html';
+}
+
+function pad(n) { return n < 10 ? '0' + n : n; }
+
+// ── Event image helpers ───────────────────────────────────────
+// ── Image editor state ──
+var imgEditorUrl = '';
+var imgPosX = 50; // percent
+var imgPosY = 50;
+var imgZoom = 150; // percent
+var imgDragging = false;
+var imgDragStartX, imgDragStartY, imgDragStartPosX, imgDragStartPosY;
+
+function setEventImagePreview(url) {
+  var preview  = document.getElementById('image-preview');
+  var inner    = document.getElementById('image-upload-inner');
+  var clearBtn = document.getElementById('image-clear-btn');
+  var wrap     = document.getElementById('image-wrap');
+  var editor   = document.getElementById('img-editor');
+
+  imgEditorUrl = url;
+
+  // Update hidden upload area (keep it but hide it, show editor instead)
+  preview.src = url;
+  preview.classList.add('show');
+  inner.classList.add('hidden');
+  clearBtn.classList.add('show');
+
+  // Show the position editor
+  editor.classList.add('show');
+  wrap.style.display = 'none'; // hide upload area, editor takes over
+
+  // Set preview bg
+  document.getElementById('img-preview-bg').style.backgroundImage = 'url(' + url + ')';
+  document.getElementById('f-image-url').value = url;
+
+  // Sync preview title/category from form
+  updateEditorLabels();
+  applyImgTransform();
+}
+
+function updateEditorLabels() {
+  var title = document.getElementById('f-title').value || 'Event Title';
+  var cat   = document.getElementById('f-category').value || 'Category';
+  document.getElementById('img-preview-title').textContent    = title;
+  document.getElementById('img-preview-category').textContent = cat;
+}
+
+function applyImgTransform() {
+  var bg = document.getElementById('img-preview-bg');
+  bg.style.backgroundSize     = imgZoom + '%';
+  bg.style.backgroundPosition = imgPosX + '% ' + imgPosY + '%';
+  document.getElementById('f-image-pos-x').value = imgPosX;
+  document.getElementById('f-image-pos-y').value = imgPosY;
+  document.getElementById('f-image-zoom').value  = imgZoom;
+}
+
+function onZoomChange() {
+  imgZoom = parseInt(document.getElementById('img-zoom').value);
+  document.getElementById('img-zoom-val').textContent = imgZoom + '%';
+  applyImgTransform();
+}
+
+function resetImgPosition() {
+  imgPosX = 50; imgPosY = 50; imgZoom = 150;
+  document.getElementById('img-zoom').value = 150;
+  document.getElementById('img-zoom-val').textContent = '150%';
+  applyImgTransform();
+}
+
+// Drag to pan
+(function() {
+  document.addEventListener('mousedown', function(e) {
+    var el = e.target.closest('#img-ticket-preview');
+    if (!el) return;
+    imgDragging = true;
+    imgDragStartX    = e.clientX;
+    imgDragStartY    = e.clientY;
+    imgDragStartPosX = imgPosX;
+    imgDragStartPosY = imgPosY;
+    e.preventDefault();
+  });
+  document.addEventListener('touchstart', function(e) {
+    var el = e.target.closest('#img-ticket-preview');
+    if (!el) return;
+    imgDragging = true;
+    imgDragStartX    = e.touches[0].clientX;
+    imgDragStartY    = e.touches[0].clientY;
+    imgDragStartPosX = imgPosX;
+    imgDragStartPosY = imgPosY;
+  }, { passive: true });
+
+  function onMove(cx, cy) {
+    if (!imgDragging) return;
+    var el = document.getElementById('img-ticket-preview');
+    var sensitivity = 0.25; // lower = slower drag
+    var dx = (cx - imgDragStartX) * sensitivity;
+    var dy = (cy - imgDragStartY) * sensitivity;
+    imgPosX = Math.max(0, Math.min(100, imgDragStartPosX - dx));
+    imgPosY = Math.max(0, Math.min(100, imgDragStartPosY - dy));
+    applyImgTransform();
+  }
+  document.addEventListener('mousemove', function(e) { onMove(e.clientX, e.clientY); });
+  document.addEventListener('touchmove', function(e) { onMove(e.touches[0].clientX, e.touches[0].clientY); });
+  document.addEventListener('mouseup',   function() { imgDragging = false; });
+  document.addEventListener('touchend',  function() { imgDragging = false; });
+})();
+
+// Sync title/category labels when form fields change
+['f-title','f-category'].forEach(function(id) {
+  var el = document.getElementById(id);
+  if (el) el.addEventListener('input', updateEditorLabels);
+});
+
+function clearEventImageSilent() {
+  var preview  = document.getElementById('image-preview');
+  var inner    = document.getElementById('image-upload-inner');
+  var clearBtn = document.getElementById('image-clear-btn');
+  var wrap     = document.getElementById('image-wrap');
+  var editor   = document.getElementById('img-editor');
+
+  preview.src = '';
+  preview.classList.remove('show');
+  inner.classList.remove('hidden');
+  clearBtn.classList.remove('show');
+  editor.classList.remove('show');
+  wrap.style.display = '';
+
+  imgEditorUrl = '';
+  imgPosX = 50; imgPosY = 50; imgZoom = 150;
+  document.getElementById('img-zoom').value = 150;
+  document.getElementById('img-zoom-val').textContent = '150%';
+  document.getElementById('f-image-pos-x').value = 50;
+  document.getElementById('f-image-pos-y').value = 50;
+  document.getElementById('f-image-zoom').value  = 150;
+}
+
+function clearEventImage(e) {
+  e.stopPropagation();
+  clearEventImageSilent();
+  document.getElementById('f-image-url').value = '';
+}
+
+function applyImageUrl() {
+  var url = document.getElementById('f-image-url').value.trim();
+  if (url) setEventImagePreview(url);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  var fileInput = document.getElementById('f-image-file');
+  if (!fileInput) return;
+  fileInput.addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { showToast('⚠ Please select an image file.', 'error'); return; }
+    if (file.size > 5 * 1024 * 1024) { showToast('⚠ Image must be under 5MB.', 'error'); return; }
+
+    // If Supabase storage is configured, upload it
+    if (sbClient) {
+      var ext = file.name.split('.').pop();
+      var path = 'events/' + Date.now() + '.' + ext;
+      sbClient.storage.from('event-images').upload(path, file, { upsert: true })
+        .then(function(res) {
+          if (res.error) {
+            // Fallback: use local object URL (not persistent)
+            console.warn('Storage upload failed, using local preview:', res.error.message);
+            var localUrl = URL.createObjectURL(file);
+            setEventImagePreview(localUrl);
+          } else {
+            var urlRes = sbClient.storage.from('event-images').getPublicUrl(path);
+            var publicUrl = urlRes.data.publicUrl;
+            document.getElementById('f-image-url').value = publicUrl;
+            setEventImagePreview(publicUrl);
+          }
+        });
+    } else {
+      // Demo mode: just show preview
+      var reader = new FileReader();
+      reader.onload = function(ev) { setEventImagePreview(ev.target.result); };
+      reader.readAsDataURL(file);
+    }
+    fileInput.value = '';
+  });
+});
+
+function showAlertHTML(id, html, type) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = html;
+  el.className = 'alert ' + type + ' show';
+}
+
+function shareEventById(id) {
+  var idx = allEvents.findIndex(function(e) { return e.id == id; });
+  if (idx > -1) shareEvent(idx);
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+</script>
+
+<!-- ── Share Event Modal ── -->
+<div class="share-modal-overlay" id="share-modal" onclick="closeShareModal(event)">
+  <div class="share-modal" id="share-modal-inner">
+    <div class="share-modal-close" onclick="closeShareModal(null,true)">✕</div>
+    <div class="share-modal-header">
+      <div class="share-modal-eyebrow">Share Event</div>
+      <div class="share-modal-title" id="sm-title">—</div>
+    </div>
+    <div class="share-modal-body">
+
+      <!-- Event preview -->
+      <div class="share-event-preview" id="sm-preview">
+        <div class="share-event-bg" id="sm-bg"></div>
+        <div class="share-event-info">
+          <div class="share-event-name" id="sm-name"></div>
+          <div class="share-event-meta" id="sm-meta"></div>
+        </div>
+      </div>
+
+      <!-- Shareable link -->
+      <div class="share-section-label">Shareable Link</div>
+      <div class="share-link-row">
+        <input class="share-link-input" id="sm-link" readonly onclick="this.select()">
+        <button class="share-copy-btn" id="sm-copy-btn" onclick="copyShareLink()">Copy</button>
+      </div>
+
+      <!-- QR + actions -->
+      <div class="share-bottom-row">
+        <div>
+          <div class="share-qr-wrap" id="sm-qr"></div>
+          <div class="share-qr-label">Scan to open</div>
+        </div>
+        <div class="share-actions">
+          <button class="share-action-btn" onclick="openEventPage()">
+            <span class="ico">🔗</span> Open Event Page
+          </button>
+          <button class="share-action-btn" onclick="downloadShareQR()">
+            <span class="ico">⬇</span> Download QR Code
+          </button>
+          <button class="share-action-btn" onclick="shareNative()">
+            <span class="ico">📤</span> Share via Device
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+var currentShareEvent = null;
+
+function shareEvent(idx) {
+  var e = allEvents[idx];
+  if (!e) return;
+  currentShareEvent = e;
+
+  var baseUrl = window.location.href.replace(/jaam-event-admin\.html.*$/, '');
+  var shareUrl = baseUrl + 'jaam-events.html?event_id=' + e.id;
+
+  // Populate modal
+  document.getElementById('sm-title').textContent = e.title;
+  document.getElementById('sm-name').textContent  = e.title;
+
+  var date    = new Date(e.event_date);
+  var dateStr = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  var timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('sm-meta').textContent = dateStr + ' · ' + timeStr + (e.venue ? ' · ' + e.venue : '');
+
+  // Background image
+  var bgEl = document.getElementById('sm-bg');
+  if (e.image_url) {
+    var rawUrl   = e.image_url;
+    var posMatch = rawUrl.match(/#pos=([\d.]+),([\d.]+),([\d.]+)/);
+    var cleanUrl = rawUrl.split('#')[0];
+    bgEl.style.backgroundImage    = 'url(' + cleanUrl + ')';
+    bgEl.style.backgroundSize     = posMatch ? posMatch[3] + '%' : '150%';
+    bgEl.style.backgroundPosition = posMatch ? posMatch[1] + '% ' + posMatch[2] + '%' : '50% 50%';
+    bgEl.style.display = '';
+  } else {
+    bgEl.style.display = 'none';
+  }
+
+  // Link
+  document.getElementById('sm-link').value = shareUrl;
+  var copyBtn = document.getElementById('sm-copy-btn');
+  copyBtn.textContent = 'Copy';
+  copyBtn.classList.remove('copied');
+
+  // QR code
+  var qrWrap = document.getElementById('sm-qr');
+  qrWrap.innerHTML = '';
+  try {
+    new QRCode(qrWrap, {
+      text: shareUrl,
+      width: 120, height: 120,
+      colorDark: '#000000', colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } catch(err) { console.warn('QR err:', err); }
+
+  document.getElementById('share-modal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeShareModal(event, force) {
+  if (force || !event || event.target === document.getElementById('share-modal')) {
+    document.getElementById('share-modal').classList.remove('show');
+    document.body.style.overflow = '';
+  }
+}
+
+function copyShareLink() {
+  var input = document.getElementById('sm-link');
+  var btn   = document.getElementById('sm-copy-btn');
+  navigator.clipboard.writeText(input.value).then(function() {
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(function() { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  }).catch(function() {
+    input.select();
+    document.execCommand('copy');
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(function() { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+function openEventPage() {
+  var url = document.getElementById('sm-link').value;
+  window.open(url, '_blank');
+}
+
+function downloadShareQR() {
+  var canvas = document.querySelector('#sm-qr canvas');
+  if (!canvas) { showToast('⚠ QR not ready yet.', 'warn'); return; }
+  var link = document.createElement('a');
+  link.download = 'jaam-event-' + (currentShareEvent ? currentShareEvent.id : 'qr') + '.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+function shareNative() {
+  var url   = document.getElementById('sm-link').value;
+  var title = currentShareEvent ? currentShareEvent.title : 'JAAM Event';
+  if (navigator.share) {
+    navigator.share({ title: 'JAAM — ' + title, text: 'Check out this event: ' + title, url: url })
+      .catch(function(){});
+  } else {
+    copyShareLink();
+    showToast('✓ Link copied to clipboard!', 'success');
+  }
+}
+</script>
+
+</body>
+</html>

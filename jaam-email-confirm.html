@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Confirm Your JAAM Membership</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;600&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background-color: #0a0a0a;
+    color: #ffffff;
+    font-family: 'Barlow', Arial, sans-serif;
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrapper {
+    max-width: 580px;
+    margin: 0 auto;
+    padding: 40px 20px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    padding: 0 0 32px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    margin-bottom: 40px;
+  }
+
+  .logo-bar {
+    display: inline-block;
+    padding: 6px 0 10px;
+    position: relative;
+  }
+
+  .logo-bar::after {
+    content: '';
+    display: block;
+    height: 2px;
+    background: linear-gradient(90deg, #FF2200, #FF7A2F, #FF2200);
+    margin-top: 8px;
+  }
+
+  .logo-text {
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.45);
+    margin-top: 6px;
+  }
+
+  /* ── Body ── */
+  .card {
+    background: #141418;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-top: 3px solid #FF7A2F;
+    padding: 40px 36px 36px;
+    margin-bottom: 28px;
+  }
+
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: #FF7A2F;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .eyebrow::before {
+    content: '//';
+    color: #FF2200;
+  }
+
+  .headline {
+    font-size: 36px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.15;
+    color: #ffffff;
+    margin-bottom: 20px;
+  }
+
+  .headline .accent { color: #FF7A2F; }
+
+  .body-text {
+    font-size: 15px;
+    line-height: 1.85;
+    color: rgba(255,255,255,0.65);
+    margin-bottom: 28px;
+  }
+
+  .body-text strong { color: #ffffff; font-weight: 600; }
+
+  /* ── CTA Button ── */
+  .cta-wrap {
+    text-align: center;
+    margin: 32px 0 28px;
+  }
+
+  .cta-btn {
+    display: inline-block;
+    background: #FF7A2F;
+    color: #000000 !important;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: 16px 40px;
+    clip-path: polygon(10px 0%, 100% 0%, calc(100% - 10px) 100%, 0% 100%);
+    transition: background 0.2s;
+  }
+
+  .cta-note {
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: rgba(255,255,255,0.3);
+    text-align: center;
+    margin-top: 10px;
+  }
+
+  /* ── What happens next ── */
+  .next-steps {
+    background: #0f0f13;
+    border: 1px solid rgba(255,255,255,0.07);
+    padding: 28px 32px;
+    margin-top: 12px;
+  }
+
+  .next-steps-title {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.35);
+    margin-bottom: 18px;
+  }
+
+  .step-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
+  .step-row:last-child { margin-bottom: 0; }
+
+  .step-num {
+    flex-shrink: 0;
+    width: 22px; height: 22px;
+    border: 1px solid rgba(255,122,47,0.35);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: #FF7A2F;
+    margin-top: 2px;
+  }
+
+  .step-text {
+    font-size: 13px;
+    line-height: 1.7;
+    color: rgba(255,255,255,0.5);
+  }
+
+  .step-text strong { color: rgba(255,255,255,0.8); }
+
+  /* ── Fallback link ── */
+  .fallback {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-left: 3px solid rgba(255,122,47,0.4);
+    padding: 14px 16px;
+    margin-top: 24px;
+  }
+
+  .fallback-label {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.3);
+    margin-bottom: 6px;
+  }
+
+  .fallback-url {
+    font-size: 11px;
+    color: #FF7A2F;
+    word-break: break-all;
+    line-height: 1.6;
+  }
+
+  /* ── Footer ── */
+  .footer {
+    text-align: center;
+    padding-top: 28px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .footer-text {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.25);
+    line-height: 1.9;
+  }
+
+  .footer-text a {
+    color: rgba(255,122,47,0.7);
+    text-decoration: none;
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo-bar">
+      <!--
+        If you have a hosted logo image, replace this with:
+        <img src="https://yourdomain.com/JAM.png" alt="JAAM" height="48" style="display:block;margin:0 auto;">
+        For now we use text so it works without image hosting.
+      -->
+      <table width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td align="center">
+            <span style="font-family:Arial,sans-serif;font-size:32px;font-weight:900;letter-spacing:0.06em;color:#ffffff;">JAAM</span>
+          </td>
+        </tr>
+      </table>
+    </div>
+    <div class="logo-text">Jeddah Association of Artists &amp; Musicians</div>
+  </div>
+
+  <!-- Main card -->
+  <div class="card">
+    <div class="eyebrow">Membership Application</div>
+    <div class="headline">
+      Welcome to<br>the <span class="accent">Community.</span>
+    </div>
+    <div class="body-text">
+      Thank you for applying to join JAAM. Your profile has been saved and your application is queued for review by our team.<br><br>
+      <strong>Before you can log in, you need to confirm your email address.</strong> Just click the button below — it only takes a second.
+    </div>
+
+    <div class="cta-wrap">
+      <a href="{{ .ConfirmationURL }}" class="cta-btn">Confirm My Email →</a>
+      <div class="cta-note">This link expires in 24 hours</div>
+    </div>
+
+    <!-- What happens next -->
+    <div class="next-steps">
+      <div class="next-steps-title">What happens after you confirm</div>
+      <div class="step-row">
+        <div class="step-num">1</div>
+        <div class="step-text">You'll be taken to the <strong>JAAM member login</strong> page.</div>
+      </div>
+      <div class="step-row">
+        <div class="step-num">2</div>
+        <div class="step-text">Our team will <strong>review your application</strong> — usually within a few days.</div>
+      </div>
+      <div class="step-row">
+        <div class="step-num">3</div>
+        <div class="step-text">Once approved, your profile goes <strong>live in the Member Directory</strong> and you'll have full access to JAAM events, collaborations, and the community.</div>
+      </div>
+    </div>
+
+    <!-- Fallback URL for email clients that block buttons -->
+    <div class="fallback">
+      <div class="fallback-label">Button not working? Copy this link into your browser:</div>
+      <div class="fallback-url">{{ .ConfirmationURL }}</div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="footer-text">
+      You're receiving this because someone registered with this email at JAAM.<br>
+      If this wasn't you, you can safely ignore this email — no account will be activated.<br><br>
+      © 2025 JAAM — Just an Association of Artists and Musicians · Jeddah, Saudi Arabia
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

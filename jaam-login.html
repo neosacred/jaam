@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Member Login</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,500;0,600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+/* ── Global mobile base ── */
+html { -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+input, select, textarea, button { font-size: 16px !important; } /* prevent iOS zoom on focus */
+@media (max-width: 600px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --black: #0a0a0a;
+  --deep: #0f0f13;
+  --surface: #141418;
+  --electric: #FF7A2F;
+  --red: #FF2200;
+  --purple: #FF8C00;
+  --white: #ffffff;
+  --muted: #b8b8cc;
+  --border: rgba(240,240,240,0.15);
+  --error: #ff4455;
+}
+
+html, body { height: 100%; }
+
+body {
+  background: var(--black);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  font-weight: 400;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* Scanlines */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+  pointer-events: none;
+  z-index: 999;
+}
+
+/* ── NAV ── */
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 48px;
+  background: rgba(10,10,10,0.95);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  flex-shrink: 0;
+}
+
+nav::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+
+.nav-logo {
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+}
+
+.nav-right {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.nav-right a {
+  color: var(--electric);
+  text-decoration: none;
+  margin-left: 8px;
+}
+
+/* ── MAIN LAYOUT ── */
+.main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Stage light */
+.main::before {
+  content: '';
+  position: absolute;
+  top: -100px; left: 50%;
+  transform: translateX(-50%);
+  width: 500px; height: 120%;
+  background: conic-gradient(from 270deg at 50% 0%, transparent 0deg, rgba(255,122,47,0.04) 20deg, transparent 40deg);
+  pointer-events: none;
+}
+
+.main::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 80%, rgba(255,122,47,0.12) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+/* ── CARD ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  width: 100%;
+  max-width: 480px;
+  position: relative;
+  z-index: 1;
+  animation: fadeUp 0.5s ease both;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+
+/* Corner accents */
+.card::after {
+  content: '';
+  position: absolute;
+  bottom: 0; right: 0;
+  width: 48px; height: 48px;
+  border-right: 2px solid var(--electric);
+  border-bottom: 2px solid var(--electric);
+  opacity: 0.25;
+}
+
+.card-header {
+  padding: 40px 40px 0;
+  text-align: center;
+}
+
+.card-logo {
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.card-eyebrow {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--electric);
+  opacity: 0.85;
+  margin-bottom: 32px;
+}
+
+/* Tabs: Login / Forgot */
+.tab-row {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  margin: 0 40px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 12px;
+  background: none;
+  border: none;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.2s;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tab-btn:hover { color: var(--white); }
+.tab-btn.active { color: var(--electric); border-bottom-color: var(--electric); }
+
+/* Form area */
+.card-body { padding: 32px 40px 40px; }
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+.form-group { margin-bottom: 20px; }
+
+label {
+  display: block;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+input[type="email"],
+input[type="password"],
+input[type="text"] {
+  width: 100%;
+  background: var(--black);
+  border: 1px solid var(--border);
+  border-bottom: 1px solid rgba(240,240,240,0.15);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  padding: 14px 16px;
+  outline: none;
+  transition: border-color 0.2s, background 0.2s;
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input:focus {
+  border-color: rgba(255,122,47,0.4);
+  border-bottom-color: var(--electric);
+  background: rgba(255,122,47,0.02);
+}
+
+input::placeholder { color: rgba(255,255,255,0.35); }
+
+.password-wrap { position: relative; }
+.toggle-pw {
+  position: absolute;
+  right: 14px; top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0;
+  line-height: 1;
+  transition: color 0.2s;
+}
+.toggle-pw:hover { color: var(--white); }
+
+.form-footer-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 24px;
+  margin-top: -10px;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.2s;
+  padding: 0;
+}
+
+.link-btn:hover { color: var(--electric); }
+
+/* Submit */
+.submit-btn {
+  width: 100%;
+  background: var(--electric);
+  color: var(--black);
+  border: none;
+  padding: 16px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.15em;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.submit-btn:hover:not(:disabled) { background: #fff; transform: translateY(-1px); }
+.submit-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(0,0,0,0.3);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+.submit-btn.loading .spinner { display: block; }
+.submit-btn.loading .btn-text { opacity: 0.6; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Alert messages */
+.alert {
+  padding: 12px 16px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+  margin-bottom: 20px;
+  display: none;
+}
+.alert.show { display: block; }
+.alert.error { background: rgba(255,68,85,0.1); border: 1px solid rgba(255,68,85,0.3); color: #ff6677; }
+.alert.success { background: rgba(255,122,47,0.06); border: 1px solid rgba(255,122,47,0.25); color: var(--electric); }
+
+.divider {
+  text-align: center;
+  margin: 28px 0 20px;
+  position: relative;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+}
+
+.divider::before, .divider::after {
+  content: '';
+  position: absolute;
+  top: 50%; width: calc(50% - 28px);
+  height: 1px;
+  background: var(--border);
+}
+.divider::before { left: 0; }
+.divider::after { right: 0; }
+
+.register-row {
+  text-align: center;
+  font-size: 15px;
+  color: var(--muted);
+  margin-top: 20px;
+}
+
+.register-row a {
+  color: var(--electric);
+  text-decoration: none;
+  font-weight: 500;
+  margin-left: 4px;
+}
+
+.register-row a:hover { text-decoration: underline; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── FOOTER ── */
+footer {
+  text-align: center;
+  padding: 20px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  color: rgba(255,255,255,0.3);
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+}
+
+@media (max-width: 500px) {
+  nav { padding: 14px 20px; }
+  .card-header { padding: 32px 24px 0; }
+  .card-body { padding: 24px; }
+  .tab-row { margin: 0 24px; }
+}
+
+@media (max-width: 600px) {
+  .login-wrap { padding: 32px 20px; }
+  .login-box { padding: 32px 20px 24px; }
+  .login-logo { font-size: 40px; }
+  .login-title { font-size: 13px; }
+  .login-input { font-size: 14px; padding: 12px 14px; }
+  .login-btn { font-size: 13px; padding: 13px; }
+  .login-links { flex-direction: column; gap: 8px; text-align: center; }
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="jaam-membership.html" class="nav-logo"><img src="JAM.png" alt="JAAM" style="height:40px;width:auto;display:block;mix-blend-mode:screen;"></a>
+  <div class="nav-right">No account?<a href="jaam-membership.html#register">Join Now</a></div>
+</nav>
+
+<div class="main">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-logo"><img src="JAM.png" alt="JAAM" style="height:80px;width:auto;display:block;margin:0 auto;mix-blend-mode:screen;"></div>
+      <div class="card-eyebrow">Member Portal</div>
+    </div>
+
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="showTab('login')">Sign In</button>
+      <button class="tab-btn" onclick="showTab('reset')">Reset Password</button>
+    </div>
+
+    <div class="card-body">
+
+      <!-- LOGIN PANEL -->
+      <div class="panel active" id="panel-login">
+        <div class="alert error" id="login-error"></div>
+        <div class="alert success" id="login-success"></div>
+
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email">
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <div class="password-wrap">
+            <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password">
+            <button class="toggle-pw" type="button" onclick="togglePw('login-password', this)">👁</button>
+          </div>
+        </div>
+
+        <div class="form-footer-row">
+          <button class="link-btn" onclick="showTab('reset')">Forgot password?</button>
+        </div>
+
+        <button class="submit-btn" id="login-btn" onclick="doLogin()">
+          <div class="spinner"></div>
+          <span class="btn-text">SIGN IN</span>
+        </button>
+
+        <div class="divider">or</div>
+
+        <div class="register-row">
+          Not a member yet?<a href="jaam-membership.html#register">Register now</a>
+        </div>
+      </div>
+
+      <!-- RESET PANEL -->
+      <div class="panel" id="panel-reset">
+        <div class="alert error" id="reset-error"></div>
+        <div class="alert success" id="reset-success"></div>
+
+        <p style="font-size:15px;color:var(--muted);line-height:1.7;margin-bottom:24px;">
+          Enter your registered email and we'll send you a link to reset your password.
+        </p>
+
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="reset-email" placeholder="you@example.com">
+        </div>
+
+        <button class="submit-btn" id="reset-btn" onclick="doReset()">
+          <div class="spinner"></div>
+          <span class="btn-text">SEND RESET LINK</span>
+        </button>
+
+        <div style="text-align:center;margin-top:20px;">
+          <button class="link-btn" onclick="showTab('login')">← Back to sign in</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<footer>© 2025 JAAM — Just an Association of Artists and Musicians</footer>
+
+<script>
+var sbClient = null;
+
+window.addEventListener('load', function() {
+  try {
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // If already logged in, go straight to profile
+    sbClient.auth.getSession().then(function(res) {
+      if (res.data && res.data.session) {
+        window.location.href = 'jaam-profile.html';
+      }
+    });
+  } catch(e) { console.warn('Supabase:', e); }
+});
+
+function showTab(tab) {
+  ['login','reset'].forEach(function(t) {
+    document.getElementById('panel-' + t).classList.remove('active');
+    document.querySelectorAll('.tab-btn').forEach(function(b, i) {
+      b.classList.remove('active');
+    });
+  });
+  document.getElementById('panel-' + tab).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(function(b) {
+    if (b.getAttribute('onclick').indexOf(tab) > -1) b.classList.add('active');
+  });
+  clearAlerts();
+}
+
+function clearAlerts() {
+  document.querySelectorAll('.alert').forEach(function(a) { a.classList.remove('show'); a.textContent = ''; });
+}
+
+function showAlert(id, msg, type) {
+  var el = document.getElementById(id);
+  el.innerHTML = msg;
+  el.className = 'alert ' + type + ' show';
+}
+
+function setLoading(btnId, loading) {
+  var btn = document.getElementById(btnId);
+  btn.disabled = loading;
+  btn.classList.toggle('loading', loading);
+}
+
+function togglePw(fieldId, btn) {
+  var input = document.getElementById(fieldId);
+  if (input.type === 'password') { input.type = 'text'; btn.textContent = '🙈'; }
+  else { input.type = 'password'; btn.textContent = '👁'; }
+}
+
+function doLogin() {
+  var email = document.getElementById('login-email').value.trim();
+  var password = document.getElementById('login-password').value;
+  clearAlerts();
+
+  if (!email || !password) {
+    showAlert('login-error', '⚠ Please enter your email and password.', 'error');
+    return;
+  }
+
+  if (!sbClient) { showAlert('login-error', '⚠ Connection error. Please refresh and try again.', 'error'); return; }
+
+  setLoading('login-btn', true);
+
+  sbClient.auth.signInWithPassword({ email: email, password: password })
+    .then(function(res) {
+      if (res.error) {
+        var msg = res.error.message === 'Invalid login credentials'
+          ? '⚠ Incorrect email or password. Please try again.'
+          : '⚠ ' + res.error.message;
+        showAlert('login-error', msg, 'error');
+        setLoading('login-btn', false);
+        return;
+      }
+
+      // Auth succeeded — now check membership status before letting them in
+      var user = res.data.session.user;
+      sbClient.from('members')
+        .select('status')
+        .eq('email', user.email.toLowerCase())
+        .maybeSingle()
+        .then(function(memberRes) {
+          if (memberRes.error || !memberRes.data) {
+            // No member record found — sign them back out and show message
+            sbClient.auth.signOut();
+            showAlert('login-error', "We couldn't find a membership application for this email. Want to <a href='jaam-membership.html' style='color:var(--electric);text-decoration:underline;'>apply for membership?</a>", 'error');
+            setLoading('login-btn', false);
+            return;
+          }
+
+          var status = (memberRes.data.status || 'pending').toLowerCase();
+
+          if (status === 'pending') {
+            sbClient.auth.signOut();
+            showAlert('login-error',
+              '⏳ Your application is pending review. You\'ll be notified once it\'s approved by the JAAM team.',
+              'error');
+            setLoading('login-btn', false);
+            return;
+          }
+
+          if (status === 'rejected') {
+            sbClient.auth.signOut();
+            showAlert('login-error',
+              '✕ Your application was not approved. Contact us at jaamksa@gmail.com if you think this is a mistake.',
+              'error');
+            setLoading('login-btn', false);
+            return;
+          }
+
+          // status === 'approved' or 'active' — let them in
+          showAlert('login-success', '✓ Welcome back! Taking you to your profile...', 'success');
+          setTimeout(function() { window.location.href = 'jaam-profile.html'; }, 1000);
+        })
+        .catch(function(e) {
+          // If we can't check status (e.g. RLS issue), let them through to profile
+          // which will handle it gracefully
+          showAlert('login-success', '✓ Signed in! Taking you to your profile...', 'success');
+          setTimeout(function() { window.location.href = 'jaam-profile.html'; }, 1000);
+        });
+    })
+    .catch(function(e) {
+      showAlert('login-error', '⚠ Network error. Please check your connection.', 'error');
+      setLoading('login-btn', false);
+    });
+}
+
+function doReset() {
+  var email = document.getElementById('reset-email').value.trim();
+  clearAlerts();
+
+  if (!email) { showAlert('reset-error', '⚠ Please enter your email address.', 'error'); return; }
+  if (!sbClient) { showAlert('reset-error', '⚠ Connection error.', 'error'); return; }
+
+  setLoading('reset-btn', true);
+
+  sbClient.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.origin + '/jaam-profile.html'
+  }).then(function(res) {
+    if (res.error) {
+      showAlert('reset-error', '⚠ ' + res.error.message, 'error');
+    } else {
+      showAlert('reset-success', '✓ Reset link sent! Check your inbox (and spam folder).', 'success');
+    }
+    setLoading('reset-btn', false);
+  });
+}
+
+// Allow Enter key to submit
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') {
+    if (document.getElementById('panel-login').classList.contains('active')) doLogin();
+    else doReset();
+  }
+});
+
+// Auto-open reset tab if URL param says so (e.g. coming from profile "Change Password")
+window.addEventListener('load', function() {
+  var params = new URLSearchParams(window.location.search);
+  if (params.get('tab') === 'reset') {
+    showTab('reset');
+    var savedEmail = sessionStorage.getItem('jaam_reset_email');
+    if (savedEmail) {
+      document.getElementById('reset-email').value = savedEmail;
+      sessionStorage.removeItem('jaam_reset_email');
+    }
+  }
+});
+</script>
+</body>
+</html>

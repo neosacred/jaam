@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Member Forum</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--black:#0a0a0a;--deep:#0f0f13;--surface:#141418;--electric:#FF7A2F;--red:#FF2200;--white:#ffffff;--muted:#b8b8cc;--border:rgba(240,240,240,0.15);--success:#00e57a;--warning:#ffd166;--danger:#ff4455;}
+html,body{min-height:100%;}
+body{background:var(--black);color:var(--white);font-family:'Barlow',sans-serif;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.1) 2px,rgba(0,0,0,0.1) 4px);pointer-events:none;z-index:999;}
+
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 48px;background:rgba(10,10,10,0.97);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100;}
+nav::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--red),var(--electric),var(--red));}
+.nav-logo{text-decoration:none;display:flex;align-items:center;}
+.nav-logo span{font-size:13px;font-family:'Share Tech Mono',monospace;color:var(--electric);letter-spacing:0.2em;margin-left:12px;}
+.nav-right{display:flex;align-items:center;gap:16px;}
+.nav-link{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);text-decoration:none;padding:8px 14px;border:1px solid transparent;transition:all 0.2s;}
+.nav-link:hover,.nav-link.active{color:var(--electric);border-color:rgba(255,122,47,0.3);}
+.nav-user{font-family:'Share Tech Mono',monospace;font-size:13px;letter-spacing:0.1em;color:var(--muted);}
+.nav-user span{color:var(--electric);}
+.logout-btn{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);background:none;border:1px solid var(--border);padding:8px 16px;cursor:pointer;transition:all 0.2s;}
+.logout-btn:hover{border-color:var(--red);color:var(--red);}
+.loading-screen{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 72px);flex-direction:column;gap:16px;}
+.big-spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--electric);border-radius:50%;animation:spin 0.8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-screen p{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.15em;color:var(--muted);text-transform:uppercase;}
+.main{display:none;}.main.show{display:block;}
+
+.page-header{padding:32px 48px 24px;border-bottom:1px solid var(--border);background:var(--deep);display:flex;align-items:flex-end;justify-content:space-between;}
+.page-eyebrow{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:var(--electric);margin-bottom:8px;}
+.page-title{font-family:'Bebas Neue',sans-serif;font-size:48px;letter-spacing:0.04em;line-height:1;}
+.page-sub{font-size:14px;color:var(--muted);margin-top:6px;}
+
+/* CATEGORIES */
+.forum-layout{display:grid;grid-template-columns:220px 1fr;gap:0;min-height:calc(100vh - 200px);}
+.sidebar{padding:24px 20px;border-right:1px solid var(--border);background:var(--deep);}
+.sidebar-title{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;}
+.cat-btn{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;background:transparent;border:1px solid transparent;color:var(--muted);cursor:pointer;transition:all 0.15s;text-align:left;font-family:'Barlow',sans-serif;font-size:14px;margin-bottom:4px;}
+.cat-btn:hover{background:rgba(255,122,47,0.04);border-color:rgba(255,122,47,0.2);color:var(--white);}
+.cat-btn.active{background:rgba(255,122,47,0.08);border-color:rgba(255,122,47,0.35);color:var(--electric);}
+.cat-icon{font-size:16px;flex-shrink:0;}
+.cat-info{flex:1;}
+.cat-name{font-size:13px;font-weight:500;}
+.cat-count{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);margin-top:1px;}
+
+.new-thread-btn{width:100%;padding:12px;background:var(--electric);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:0.1em;border:none;cursor:pointer;clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);transition:background 0.2s;margin-bottom:20px;}
+.new-thread-btn:hover{background:#fff;}
+
+/* THREADS LIST */
+.threads-panel{padding:0;}
+.threads-toolbar{padding:16px 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;background:var(--surface);}
+.threads-search{flex:1;background:var(--black);border:1px solid var(--border);color:var(--white);font-family:'Barlow',sans-serif;font-size:14px;padding:9px 16px;outline:none;}
+.threads-search:focus{border-color:rgba(255,122,47,0.4);}
+.sort-select{background:var(--black);border:1px solid var(--border);color:var(--muted);font-family:'Share Tech Mono',monospace;font-size:12px;padding:9px 14px;outline:none;cursor:pointer;}
+.sort-select option{background:#111;}
+
+.thread-row{display:flex;align-items:flex-start;gap:16px;padding:18px 28px;border-bottom:1px solid var(--border);cursor:pointer;transition:background 0.15s;text-decoration:none;color:inherit;}
+.thread-row:hover{background:rgba(255,122,47,0.03);}
+.thread-avatar{width:40px;height:40px;background:linear-gradient(135deg,var(--red),var(--electric));clip-path:polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex-shrink:0;color:#000;}
+.thread-main{flex:1;min-width:0;}
+.thread-top{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+.thread-cat-tag{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;padding:2px 7px;border:1px solid rgba(255,122,47,0.3);color:var(--electric);}
+.thread-pinned{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;padding:2px 7px;border:1px solid rgba(255,209,102,0.3);color:var(--warning);}
+.thread-title{font-size:15px;font-weight:600;color:var(--white);margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.thread-preview{font-size:13px;color:var(--muted);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;}
+.thread-meta{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:0.06em;margin-top:4px;}
+.thread-stats{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
+.thread-replies{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:0.04em;color:var(--electric);line-height:1;}
+.thread-replies-label{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);}
+.thread-row.unread .thread-title::before{content:'● ';color:var(--electric);font-size:10px;vertical-align:middle;}
+
+/* THREAD DETAIL VIEW */
+.thread-detail{display:none;padding:28px 40px;}
+.thread-detail.show{display:block;}
+.back-btn{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.12em;text-transform:uppercase;background:none;border:none;color:var(--muted);cursor:pointer;padding:0;margin-bottom:20px;display:flex;align-items:center;gap:6px;transition:color 0.2s;}
+.back-btn:hover{color:var(--electric);}
+.thread-detail-title{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:0.04em;margin-bottom:6px;}
+.thread-detail-meta{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:0.08em;margin-bottom:24px;}
+
+.post-card{background:var(--surface);border:1px solid var(--border);padding:20px 24px;margin-bottom:12px;position:relative;}
+.post-card.op{border-left:3px solid var(--electric);}
+.post-header{display:flex;align-items:center;gap:12px;margin-bottom:14px;}
+.post-avatar{width:36px;height:36px;background:linear-gradient(135deg,var(--red),var(--electric));clip-path:polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0;color:#000;}
+.post-author{font-weight:600;font-size:14px;}
+.post-time{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted);margin-left:auto;letter-spacing:0.06em;}
+.post-op-tag{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;padding:2px 6px;border:1px solid rgba(255,122,47,0.3);color:var(--electric);}
+.post-body{font-size:14px;line-height:1.8;color:rgba(255,255,255,0.8);white-space:pre-wrap;word-break:break-word;}
+.post-actions{display:flex;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);}
+.post-action-btn{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;background:none;border:none;color:var(--muted);cursor:pointer;padding:0;transition:color 0.2s;display:flex;align-items:center;gap:4px;}
+.post-action-btn:hover{color:var(--electric);}
+
+/* Reply box */
+.reply-box{background:var(--deep);border:1px solid var(--border);padding:20px 24px;margin-top:8px;}
+.reply-box-title{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:var(--electric);margin-bottom:12px;}
+.reply-textarea{width:100%;background:var(--black);border:1px solid var(--border);color:var(--white);font-family:'Barlow',sans-serif;font-size:14px;padding:12px 16px;outline:none;resize:vertical;min-height:100px;transition:border-color 0.2s;}
+.reply-textarea:focus{border-color:rgba(255,122,47,0.5);}
+.reply-submit{margin-top:10px;padding:11px 28px;background:var(--electric);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:0.1em;border:none;cursor:pointer;clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);transition:background 0.2s;}
+.reply-submit:hover{background:#fff;}
+.reply-submit:disabled{opacity:0.5;cursor:not-allowed;}
+
+/* New thread modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:500;display:none;align-items:center;justify-content:center;padding:20px;}
+.modal-overlay.show{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);width:100%;max-width:580px;max-height:90vh;overflow-y:auto;position:relative;animation:fadeUp 0.25s ease both;}
+.modal::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--red),var(--electric),var(--red));}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.modal-header{padding:24px 28px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:0.06em;}
+.modal-close{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer;transition:color 0.2s;}
+.modal-close:hover{color:var(--white);}
+.modal-body{padding:20px 28px 24px;}
+.modal-field{margin-bottom:16px;}
+.modal-label{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.modal-input{width:100%;background:var(--black);border:1px solid var(--border);color:var(--white);font-family:'Barlow',sans-serif;font-size:15px;padding:12px 16px;outline:none;transition:border-color 0.2s;resize:none;}
+.modal-input:focus{border-color:rgba(255,122,47,0.5);}
+.modal-input::placeholder{color:var(--muted);}
+select.modal-input{cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:13px;}
+select.modal-input option{background:#111;}
+.modal-submit{width:100%;padding:14px;background:var(--electric);color:var(--black);font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:0.1em;border:none;cursor:pointer;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);transition:background 0.2s;margin-top:4px;}
+.modal-submit:hover{background:#fff;}
+.modal-submit:disabled{opacity:0.5;cursor:not-allowed;}
+
+.empty-state{text-align:center;padding:60px 20px;}
+.empty-state .big{font-family:'Bebas Neue',sans-serif;font-size:56px;color:rgba(255,255,255,0.06);margin-bottom:12px;}
+.empty-state p{font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.12em;color:var(--muted);}
+
+.toast{position:fixed;bottom:32px;right:32px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--electric);padding:14px 20px;font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:0.08em;color:var(--white);z-index:600;display:none;animation:slideIn 0.3s ease;max-width:320px;}
+.toast.show{display:block;}
+.toast.success{border-left-color:var(--success);color:var(--success);}
+.toast.error{border-left-color:var(--danger);color:var(--danger);}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+
+@media(max-width:768px){.forum-layout{grid-template-columns:1fr;}.sidebar{border-right:none;border-bottom:1px solid var(--border);padding:16px;}.thread-row,.thread-detail{padding:16px 20px;}nav{padding:12px 16px;}.page-header{padding:24px 20px;flex-direction:column;align-items:flex-start;gap:12px;}}
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="jaam-profile.html" class="nav-logo">
+    <img src="JAM.png" alt="JAAM" style="height:40px;width:auto;display:block;mix-blend-mode:screen;">
+    <span>// FORUM</span>
+  </a>
+  <div class="nav-right">
+    <a href="jaam-events.html" class="nav-link">Events</a>
+    <a href="jaam-directory.html" class="nav-link">Directory</a>
+    <a href="jaam-store.html" class="nav-link">Store</a>
+    <a href="jaam-forum.html" class="nav-link active">Forum</a>
+    <a href="jaam-profile.html" class="nav-link">My Profile</a>
+    <div class="nav-user">Hi, <span id="nav-name">...</span></div>
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+  </div>
+</nav>
+
+<div class="loading-screen" id="loading-screen">
+  <div class="big-spinner"></div>
+  <p>Loading forum...</p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- New Thread Modal -->
+<div class="modal-overlay" id="new-thread-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Start a Discussion</div>
+      <button class="modal-close" onclick="closeNewThread()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <div class="modal-label">Category</div>
+        <select class="modal-input" id="nt-category">
+          <option value="general">💬 General</option>
+          <option value="collab">🤝 Collabs & Projects</option>
+          <option value="gigs">🎤 Gigs & Opportunities</option>
+          <option value="gear">🎸 Gear & Tech</option>
+          <option value="feedback">👂 Feedback & Critique</option>
+          <option value="offtopic">☕ Off Topic</option>
+        </select>
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Title</div>
+        <input type="text" class="modal-input" id="nt-title" placeholder="What's on your mind?">
+      </div>
+      <div class="modal-field">
+        <div class="modal-label">Body</div>
+        <textarea class="modal-input" id="nt-body" rows="6" placeholder="Share more details..."></textarea>
+      </div>
+      <button class="modal-submit" id="nt-submit" onclick="submitThread()">Post Thread →</button>
+    </div>
+  </div>
+</div>
+
+<div class="main" id="main">
+  <div class="page-header">
+    <div>
+      <div class="page-eyebrow">// Members</div>
+      <div class="page-title">Member Forum</div>
+      <div class="page-sub">Connect, collaborate, and share with the JAAM community</div>
+    </div>
+    <button class="new-thread-btn" style="width:auto;padding:12px 28px;" onclick="openNewThread()">+ New Discussion</button>
+  </div>
+
+  <div class="forum-layout">
+    <!-- Sidebar: categories -->
+    <div class="sidebar">
+      <div class="sidebar-title">Categories</div>
+      <button class="new-thread-btn" onclick="openNewThread()">+ New Discussion</button>
+      <div id="cat-list"></div>
+    </div>
+
+    <!-- Threads list -->
+    <div class="threads-panel" id="threads-panel">
+      <div class="threads-toolbar">
+        <input type="text" class="threads-search" id="forum-search" placeholder="Search discussions..." oninput="filterThreads()">
+        <select class="sort-select" id="forum-sort" onchange="loadThreads()">
+          <option value="latest">Latest</option>
+          <option value="popular">Most Replies</option>
+          <option value="new">Newest First</option>
+        </select>
+      </div>
+      <div id="thread-list"><div class="empty-state"><div class="big">💬</div><p>Loading discussions...</p></div></div>
+    </div>
+
+    <!-- Thread detail (hidden until clicked) -->
+    <div class="thread-detail" id="thread-detail"></div>
+  </div>
+</div>
+
+<script>
+var sbClient = null;
+var currentUser = null;
+var currentMember = null;
+var currentCategory = 'all';
+var allThreads = [];
+
+var CATEGORIES = {
+  all:      { icon:'🗂', name:'All Discussions' },
+  general:  { icon:'💬', name:'General' },
+  collab:   { icon:'🤝', name:'Collabs & Projects' },
+  gigs:     { icon:'🎤', name:'Gigs & Opportunities' },
+  gear:     { icon:'🎸', name:'Gear & Tech' },
+  feedback: { icon:'👂', name:'Feedback & Critique' },
+  offtopic: { icon:'☕', name:'Off Topic' }
+};
+
+window.addEventListener('load', async function() {
+  try { sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY); }
+  catch(e) { return; }
+
+  var res = await sbClient.auth.getSession();
+  if (!res.data || !res.data.session) { window.location.href = 'jaam-login.html'; return; }
+  currentUser = res.data.session.user;
+
+  var mRes = await sbClient.from('members').select('first_name,last_name,status,tier').eq('email', currentUser.email.toLowerCase()).maybeSingle();
+  if (!mRes.data || (mRes.data.status !== 'approved' && mRes.data.status !== 'active')) {
+    window.location.href = 'jaam-profile.html'; return;
+  }
+  currentMember = mRes.data;
+  var name = ((mRes.data.first_name||'')+' '+(mRes.data.last_name||'')).trim() || currentUser.email;
+  document.getElementById('nav-name').textContent = name.split(' ')[0];
+
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('main').classList.add('show');
+
+  buildCategorySidebar();
+  loadThreads();
+});
+
+function buildCategorySidebar() {
+  var html = Object.keys(CATEGORIES).map(function(k) {
+    return '<button class="cat-btn'+(k==='all'?' active':'')+'" data-cat="'+k+'" onclick="selectCategory(this)">'
+      +'<span class="cat-icon">'+CATEGORIES[k].icon+'</span>'
+      +'<div class="cat-info"><div class="cat-name">'+CATEGORIES[k].name+'</div></div>'
+      +'</button>';
+  }).join('');
+  document.getElementById('cat-list').innerHTML = html;
+}
+
+function selectCategory(btn) {
+  document.querySelectorAll('.cat-btn').forEach(function(b){b.classList.remove('active');});
+  btn.classList.add('active');
+  currentCategory = btn.dataset.cat;
+  loadThreads();
+}
+
+async function loadThreads() {
+  var sort = document.getElementById('forum-sort').value;
+  var query = sbClient.from('forum_threads').select('*,forum_posts(count)');
+  if (currentCategory !== 'all') query = query.eq('category', currentCategory);
+  if (sort === 'latest') query = query.order('last_reply_at', {ascending:false, nullsFirst:false});
+  else if (sort === 'popular') query = query.order('reply_count', {ascending:false});
+  else query = query.order('created_at', {ascending:false});
+
+  var res = await query.limit(50);
+  allThreads = res.data || [];
+  renderThreadList(allThreads);
+}
+
+function filterThreads() {
+  var q = document.getElementById('forum-search').value.toLowerCase();
+  if (!q) { renderThreadList(allThreads); return; }
+  renderThreadList(allThreads.filter(function(t){ return t.title.toLowerCase().includes(q) || (t.body||'').toLowerCase().includes(q); }));
+}
+
+function renderThreadList(threads) {
+  var list = document.getElementById('thread-list');
+  if (!threads.length) {
+    list.innerHTML = '<div class="empty-state"><div class="big">💬</div><p>No discussions yet.<br>Be the first to post!</p></div>';
+    return;
+  }
+  list.innerHTML = threads.map(function(t) {
+    var cat = CATEGORIES[t.category] || CATEGORIES.general;
+    var initials = (t.author_name||'?').split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
+    var replies = (t.forum_posts && t.forum_posts[0] ? t.forum_posts[0].count : t.reply_count) || 0;
+    var ago = timeAgo(t.last_reply_at || t.created_at);
+    var pinned = t.pinned ? '<span class="thread-pinned">📌 Pinned</span>' : '';
+    return '<div class="thread-row" onclick="openThread('+t.id+')">'
+      +'<div class="thread-avatar">'+esc(initials)+'</div>'
+      +'<div class="thread-main">'
+        +'<div class="thread-top"><span class="thread-cat-tag">'+cat.icon+' '+cat.name+'</span>'+pinned+'</div>'
+        +'<div class="thread-title">'+esc(t.title)+'</div>'
+        +'<div class="thread-preview">'+esc(t.body||'')+'</div>'
+        +'<div class="thread-meta">'+esc(t.author_name||'Member')+' · '+ago+'</div>'
+      +'</div>'
+      +'<div class="thread-stats"><div class="thread-replies">'+replies+'</div><div class="thread-replies-label">replies</div></div>'
+      +'</div>';
+  }).join('');
+}
+
+async function openThread(id) {
+  var thread = allThreads.find(function(t){return t.id===id;});
+  if (!thread) return;
+
+  document.getElementById('thread-list').style.display = 'none';
+  document.getElementById('threads-toolbar') && (document.getElementById('threads-toolbar').style.display = 'none');
+  var detail = document.getElementById('thread-detail');
+  detail.classList.add('show');
+
+  // Load posts
+  var res = await sbClient.from('forum_posts').select('*').eq('thread_id', id).order('created_at', {ascending:true});
+  var posts = res.data || [];
+  var cat = CATEGORIES[thread.category] || CATEGORIES.general;
+  var memberEmail = currentUser.email.toLowerCase();
+  var isAdmin = ADMIN_EMAILS.indexOf(memberEmail) > -1;
+
+  var postsHtml = posts.map(function(p,i) {
+    var initials = (p.author_name||'?').split(' ').map(function(w){return w[0];}).join('').toUpperCase().slice(0,2);
+    var isOp = i === 0;
+    var isOwn = p.author_email === memberEmail;
+    return '<div class="post-card'+(isOp?' op':'')+'"><div class="post-header">'
+      +'<div class="post-avatar">'+esc(initials)+'</div>'
+      +'<div><div class="post-author">'+esc(p.author_name||'Member')+(isOp?' <span class="post-op-tag">OP</span>':'')+'</div></div>'
+      +'<div class="post-time">'+timeAgo(p.created_at)+'</div>'
+      +'</div>'
+      +'<div class="post-body">'+esc(p.body)+'</div>'
+      +(isOwn||isAdmin ? '<div class="post-actions"><button class="post-action-btn" onclick="deletePost('+p.id+','+id+')">🗑 Delete</button></div>' : '')
+      +'</div>';
+  }).join('');
+
+  detail.innerHTML = '<button class="back-btn" onclick="backToList()">← Back to discussions</button>'
+    +'<div class="thread-detail-title">'+esc(thread.title)+'</div>'
+    +'<div class="thread-detail-meta"><span class="thread-cat-tag">'+cat.icon+' '+cat.name+'</span>  &nbsp;·&nbsp;  '+posts.length+' replies  &nbsp;·&nbsp;  Started '+timeAgo(thread.created_at)
+    +(isAdmin?'  &nbsp;·&nbsp;  <button onclick="deleteThread('+id+')" style="font-family:Share Tech Mono,monospace;font-size:10px;background:none;border:none;color:var(--danger);cursor:pointer;letter-spacing:0.1em;text-transform:uppercase;">🗑 Delete Thread</button>':'')
+    +'</div>'
+    +'<div id="posts-wrap">'+postsHtml+'</div>'
+    +'<div class="reply-box"><div class="reply-box-title">// Post a Reply</div>'
+    +'<textarea class="reply-textarea" id="reply-body" placeholder="Write your reply..."></textarea>'
+    +'<button class="reply-submit" onclick="submitReply('+id+')">Post Reply →</button>'
+    +'</div>';
+}
+
+function backToList() {
+  document.getElementById('thread-detail').classList.remove('show');
+  document.getElementById('thread-list').style.display = '';
+  var tb = document.getElementById('threads-toolbar');
+  if (tb) tb.style.display = '';
+  loadThreads();
+}
+
+async function submitReply(threadId) {
+  var body = document.getElementById('reply-body').value.trim();
+  if (!body) { showToast('⚠ Please write something first', 'error'); return; }
+  var btn = document.querySelector('.reply-submit');
+  btn.disabled = true; btn.textContent = 'Posting...';
+
+  var authorName = ((currentMember.first_name||'')+' '+(currentMember.last_name||'')).trim() || currentUser.email;
+  var res = await sbClient.from('forum_posts').insert([{
+    thread_id: threadId,
+    body: body,
+    author_name: authorName,
+    author_email: currentUser.email.toLowerCase()
+  }]);
+
+  if (res.error) { showToast('⚠ '+res.error.message,'error'); btn.disabled=false; btn.textContent='Post Reply →'; return; }
+
+  // Update last_reply_at and increment reply_count
+  await sbClient.from('forum_threads').update({ last_reply_at: new Date().toISOString(), reply_count: (allThreads.find(function(t){return t.id===threadId;})||{}).reply_count+1||1 }).eq('id', threadId);
+
+  showToast('✓ Reply posted','success');
+  openThread(threadId);
+}
+
+function openNewThread() { document.getElementById('new-thread-modal').classList.add('show'); }
+function closeNewThread() { document.getElementById('new-thread-modal').classList.remove('show'); }
+
+async function submitThread() {
+  var title    = document.getElementById('nt-title').value.trim();
+  var body     = document.getElementById('nt-body').value.trim();
+  var category = document.getElementById('nt-category').value;
+  if (!title) { showToast('⚠ Please enter a title','error'); return; }
+  if (!body)  { showToast('⚠ Please write something','error'); return; }
+
+  var btn = document.getElementById('nt-submit');
+  btn.disabled = true; btn.textContent = 'Posting...';
+
+  var authorName = ((currentMember.first_name||'')+' '+(currentMember.last_name||'')).trim() || currentUser.email;
+  var res = await sbClient.from('forum_threads').insert([{
+    title: title, body: body, category: category,
+    author_name: authorName, author_email: currentUser.email.toLowerCase(),
+    reply_count: 0, last_reply_at: new Date().toISOString()
+  }]).select('id').single();
+
+  if (res.error) { showToast('⚠ '+res.error.message,'error'); btn.disabled=false; btn.textContent='Post Thread →'; return; }
+
+  // Post the opening message as first post
+  await sbClient.from('forum_posts').insert([{
+    thread_id: res.data.id, body: body,
+    author_name: authorName, author_email: currentUser.email.toLowerCase()
+  }]);
+
+  closeNewThread();
+  document.getElementById('nt-title').value = '';
+  document.getElementById('nt-body').value = '';
+  btn.disabled = false; btn.textContent = 'Post Thread →';
+  showToast('✓ Discussion posted!','success');
+  loadThreads();
+}
+
+async function deletePost(postId, threadId) {
+  if (!confirm('Delete this post?')) return;
+  await sbClient.from('forum_posts').delete().eq('id', postId);
+  showToast('Post deleted','success');
+  openThread(threadId);
+}
+
+async function deleteThread(threadId) {
+  if (!confirm('Delete this entire thread and all replies?')) return;
+  await sbClient.from('forum_posts').delete().eq('thread_id', threadId);
+  await sbClient.from('forum_threads').delete().eq('id', threadId);
+  showToast('Thread deleted','success');
+  backToList();
+}
+
+function timeAgo(iso){ if(!iso)return'—'; var diff=Date.now()-new Date(iso).getTime(); var min=Math.floor(diff/60000); if(min<1)return'just now'; if(min<60)return min+'m ago'; var h=Math.floor(min/60); if(h<24)return h+'h ago'; var d=Math.floor(h/24); if(d<7)return d+'d ago'; return new Date(iso).toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function showToast(msg,type){ var t=document.getElementById('toast'); t.textContent=msg; t.className='toast show'+(type?' '+type:''); clearTimeout(t._t); t._t=setTimeout(function(){t.classList.remove('show');},3500); }
+function doLogout(){ if(sbClient) sbClient.auth.signOut().then(function(){window.location.href='jaam-login.html';}); else window.location.href='jaam-login.html'; }
+</script>
+</body>
+</html>

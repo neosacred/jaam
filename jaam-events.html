@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JAAM — Events</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,500;0,600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="jaam-config.js"></script>
+<style>
+/* ── Global mobile base ── */
+html { -webkit-text-size-adjust: 100%; }
+*, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+input, select, textarea, button { font-size: 16px !important; } /* prevent iOS zoom on focus */
+@media (max-width: 600px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --black: #0a0a0a;
+  --deep: #0f0f13;
+  --surface: #141418;
+  --panel: #1a1a20;
+  --electric: #FF7A2F;
+  --red: #FF2200;
+  --orange: #FF8C00;
+  --white: #ffffff;
+  --muted: #b8b8cc;
+  --border: rgba(240,240,240,0.15);
+  --success: #00e57a;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--black);
+  color: var(--white);
+  font-family: 'Barlow', sans-serif;
+  font-weight: 400;
+  min-height: 100vh;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.1) 2px, rgba(0,0,0,0.1) 4px);
+  pointer-events: none;
+  z-index: 999;
+}
+
+/* ── NAV ── */
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 48px;
+  background: rgba(10,10,10,0.97);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+nav::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+
+.nav-logo { text-decoration: none; display: flex; align-items: center; }
+
+.nav-center {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+.nav-center span { color: var(--electric); }
+
+.nav-right { display: flex; align-items: center; gap: 20px; }
+
+.nav-link {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.nav-link:hover { color: var(--electric); }
+
+.nav-user {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.nav-user span { color: var(--electric); }
+
+.logout-btn {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  padding: 8px 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.logout-btn:hover { border-color: var(--red); color: var(--red); }
+
+/* ── LOADING ── */
+.loading-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 72px);
+  flex-direction: column;
+  gap: 16px;
+}
+
+.big-spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--electric);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-screen p {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+/* ── MAIN ── */
+.main { display: none; }
+.main.show { display: block; }
+
+/* ── HERO ── */
+.page-header {
+  padding: 60px 80px 48px;
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.page-header::before {
+  content: 'EVENTS';
+  position: absolute;
+  right: 48px; top: 50%;
+  transform: translateY(-50%);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 140px;
+  color: rgba(255,122,47,0.04);
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  line-height: 1;
+}
+
+.page-eyebrow {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.page-eyebrow::before { content: '//'; color: var(--red); }
+
+.page-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 72px;
+  letter-spacing: 0.04em;
+  line-height: 0.9;
+  margin-bottom: 16px;
+}
+
+.page-subtitle {
+  font-size: 16px;
+  color: var(--muted);
+  font-weight: 300;
+  max-width: 500px;
+  line-height: 1.6;
+}
+
+/* ── FILTER BAR ── */
+.filter-bar {
+  padding: 20px 80px;
+  background: var(--deep);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 72px;
+  z-index: 50;
+}
+
+.filter-btn {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 8px 18px;
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.filter-btn:hover { border-color: var(--electric); color: var(--electric); }
+.filter-btn.active { background: var(--electric); border-color: var(--electric); color: var(--black); }
+
+.filter-spacer { flex: 1; }
+
+.results-count {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.results-count span { color: var(--electric); }
+
+/* ── EVENTS GRID ── */
+.events-wrap {
+  padding: 48px 80px 80px;
+}
+
+.section-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  margin-bottom: 60px;
+}
+
+/* ── EVENT CARD ── */
+.event-card {
+  background: var(--surface);
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+  position: relative;
+  overflow: hidden;
+  animation: fadeUp 0.4s ease both;
+}
+.event-card:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(0,0,0,0.5); }
+
+/* Image banner on event cards */
+.event-card-img {
+  width: 100%;
+  height: 120px;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #111115, #0a0a12);
+}
+.event-card-img-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.event-card-img-gradient {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 60px;
+  background: linear-gradient(transparent, var(--surface));
+}
+.event-card-img-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 56px;
+  letter-spacing: 6px;
+  color: rgba(255,122,47,0.06);
+}
+
+/* Modal image banner */
+.modal-banner {
+  width: 100%;
+  height: 180px;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0a0a12, #111115);
+}
+.modal-banner-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.6) saturate(1.3);
+}
+.modal-banner-gradient {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 80px;
+  background: linear-gradient(transparent, var(--surface));
+}
+.modal-banner-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 72px;
+  letter-spacing: 8px;
+  color: rgba(255,122,47,0.05);
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.event-card:hover { background: var(--panel); }
+
+.event-card:hover .card-cta { color: var(--electric); }
+
+.event-card-top {
+  padding: 28px 28px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.event-date-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--deep);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  margin-bottom: 16px;
+  min-width: 56px;
+}
+
+.event-date-month {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--electric);
+}
+
+.event-date-day {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 32px;
+  line-height: 1;
+  color: var(--white);
+}
+
+.event-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 26px;
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+  margin-bottom: 8px;
+}
+
+.event-venue {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.event-location {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 300;
+}
+
+.event-card-bottom {
+  padding: 16px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.event-price {
+  display: flex;
+  flex-direction: column;
+}
+
+.event-price-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.event-price-value {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px;
+  letter-spacing: 0.05em;
+  color: var(--electric);
+  line-height: 1;
+}
+
+.event-price-value.free { color: var(--success); }
+
+.event-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.event-tag {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.event-tag.sold-out { border-color: rgba(255,34,0,0.4); color: var(--red); }
+.event-tag.few-left { border-color: rgba(255,140,0,0.4); color: var(--orange); }
+.event-tag.available { border-color: rgba(0,229,122,0.3); color: var(--success); }
+.event-tag.free-tag { border-color: rgba(0,229,122,0.3); color: var(--success); }
+.event-tag.past-event { border-color: rgba(120,120,140,0.3); color: var(--muted); }
+.event-card.is-past { opacity: 0.5; pointer-events: auto; }
+.event-card.is-past .event-card-status { background: var(--muted) !important; }
+
+.card-cta {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  text-transform: uppercase;
+  transition: color 0.2s;
+}
+
+/* Status bar at top of card */
+.event-card-status {
+  height: 3px;
+  background: var(--border);
+}
+.event-card-status.active { background: linear-gradient(90deg, var(--red), var(--electric)); }
+.event-card-status.sold-out { background: var(--red); }
+.event-card-status.free { background: var(--success); }
+
+/* ── EMPTY STATE ── */
+.empty-state {
+  grid-column: 1/-1;
+  padding: 80px 40px;
+  text-align: center;
+  background: var(--surface);
+}
+
+.empty-icon { font-size: 48px; margin-bottom: 20px; }
+
+.empty-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 32px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.empty-sub {
+  font-size: 14px;
+  color: rgba(255,255,255,0.3);
+}
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(8px);
+  z-index: 500;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.show { display: flex; }
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+  animation: fadeUp 0.3s ease both;
+}
+
+.modal::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--red), var(--electric), var(--red));
+}
+
+.modal-close {
+  position: absolute;
+  top: 16px; right: 16px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 20px;
+  cursor: pointer;
+  z-index: 2;
+  transition: color 0.2s;
+}
+.modal-close:hover { color: var(--white); }
+
+.modal-header {
+  padding: 32px 36px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-eyebrow {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--electric);
+  margin-bottom: 10px;
+}
+
+.modal-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 40px;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.modal-meta {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.modal-body { padding: 28px 36px; }
+
+.modal-detail-row {
+  display: flex;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.modal-detail-cell {
+  flex: 1;
+  background: var(--black);
+  padding: 14px 16px;
+}
+
+.modal-detail-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.modal-detail-value {
+  font-size: 14px;
+  color: var(--white);
+  font-weight: 500;
+}
+
+.modal-detail-value.highlight { color: var(--electric); font-family: 'Bebas Neue', sans-serif; font-size: 20px; }
+.modal-detail-value.free-val { color: var(--success); font-family: 'Bebas Neue', sans-serif; font-size: 20px; }
+
+.modal-description {
+  font-size: 14px;
+  line-height: 1.9;
+  color: rgba(255,255,255,0.6);
+  margin-bottom: 24px;
+  padding: 16px;
+  background: var(--black);
+  border: 1px solid var(--border);
+  border-left: 3px solid rgba(255,122,47,0.3);
+}
+
+/* Ticket selector */
+.ticket-selector {
+  margin-bottom: 24px;
+}
+
+.ticket-selector-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.ticket-qty {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid var(--border);
+  width: fit-content;
+}
+
+.qty-btn {
+  width: 44px; height: 44px;
+  background: var(--deep);
+  border: none;
+  color: var(--white);
+  font-size: 20px;
+  cursor: pointer;
+  transition: background 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.qty-btn:hover { background: var(--panel); color: var(--electric); }
+
+.qty-display {
+  width: 60px; height: 44px;
+  background: var(--black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px;
+  letter-spacing: 0.05em;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+.ticket-total {
+  margin-top: 12px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.ticket-total span { color: var(--electric); font-size: 14px; }
+
+/* CTA button */
+.cta-btn {
+  width: 100%;
+  background: var(--electric);
+  color: var(--black);
+  border: none;
+  padding: 18px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px;
+  letter-spacing: 0.15em;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  clip-path: polygon(8px 0%, 100% 0%, calc(100% - 8px) 100%, 0% 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.cta-btn:hover:not(:disabled) { background: #fff; transform: translateY(-1px); }
+.cta-btn:disabled { opacity: 0.4; cursor: not-allowed; clip-path: none; }
+.cta-btn.free-btn { background: var(--success); }
+.cta-btn.free-btn:hover:not(:disabled) { background: #00ff88; }
+
+@media (max-width: 900px) {
+  nav { padding: 12px 20px; }
+  .nav-center { display: none; }
+  .page-header { padding: 40px 20px 32px; }
+  .page-title { font-size: 52px; }
+  .filter-bar { padding: 16px 20px; top: 60px; flex-wrap: wrap; gap: 6px; }
+  .filter-bar .filter-search { min-width: 100%; order: -1; }
+  .events-wrap { padding: 24px 16px 60px; }
+  .events-grid { grid-template-columns: 1fr; gap: 12px; }
+  .modal { max-width: 100%; width: calc(100vw - 24px); max-height: 95vh; }
+  .modal-header { padding: 20px 20px 16px; }
+  .modal-title { font-size: 28px; }
+  .modal-body { padding: 20px; }
+  .modal-detail-row { flex-direction: column; gap: 0; }
+  .modal-detail-cell { border-bottom: 1px solid var(--border); }
+  .modal-detail-cell:last-child { border-bottom: none; }
+  .cta-btn { padding: 16px; font-size: 16px; }
+}
+@media (max-width: 600px) {
+  nav { padding: 10px 16px; gap: 8px; }
+  .nav-right { gap: 8px; }
+  .page-header { padding: 28px 16px 20px; }
+  .page-title { font-size: 40px; }
+  .page-subtitle { font-size: 13px; }
+  .filter-pills { overflow-x: auto; padding-bottom: 4px; flex-wrap: nowrap; }
+  .filter-pill { flex-shrink: 0; }
+  .event-card-top { padding: 20px 16px 14px; }
+  .event-card-bottom { padding: 12px 16px; }
+  .event-name { font-size: 22px; }
+  .event-price-value { font-size: 20px; }
+}
+
+/* ── Mobile Nav ── */
+.hamburger {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+}
+.hamburger span { display: block; width: 22px; height: 2px; background: #fff; transition: all 0.25s; }
+.hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.hamburger.open span:nth-child(2) { opacity: 0; }
+.hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+.mobile-drawer {
+  display: none; position: fixed;
+  top: 0; right: 0; bottom: 0; width: 260px;
+  background: #141418; border-left: 1px solid rgba(240,240,240,0.15);
+  z-index: 200; padding: 72px 20px 28px;
+  flex-direction: column; gap: 8px;
+}
+.mobile-drawer.open { display: flex; animation: drawerIn 0.25s ease; }
+@keyframes drawerIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+.mobile-drawer-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 199; }
+.mobile-drawer-overlay.open { display: block; }
+.mobile-drawer a, .mobile-drawer button {
+  font-family: 'Share Tech Mono', monospace; font-size: 12px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgba(184,184,204,1); text-decoration: none;
+  padding: 13px 14px; border: 1px solid rgba(240,240,240,0.12);
+  background: transparent; cursor: pointer; transition: all 0.2s;
+  display: block; text-align: left; width: 100%;
+}
+.mobile-drawer a:hover, .mobile-drawer button:hover { color: #FF7A2F; border-color: rgba(255,122,47,0.4); }
+.mobile-drawer .drawer-admin { color: #FF7A2F; border-color: rgba(255,122,47,0.25); display: none; }
+.mobile-drawer .drawer-admin.show { display: block; }
+.mobile-drawer .drawer-logout { color: #FF2200; border-color: rgba(255,34,51,0.2); margin-top: 12px; }
+@media (max-width: 768px) {
+  .hamburger { display: flex; }
+  .nav-right > *:not(.hamburger):not(.nav-center) { display: none !important; }
+  .nav-center { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="mobile-drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+<div class="mobile-drawer" id="mobile-drawer">
+  <a href="jaam-profile.html">👤 My Profile</a>
+  <a href="jaam-directory.html">👥 Directory</a>
+  <a href="jaam-event-admin.html" class="drawer-admin" id="drawer-admin-link">⚙ Event Admin</a>
+  <button class="drawer-logout" onclick="doLogout()">Sign Out</button>
+</div>
+
+<nav>
+  <a href="jaam-membership.html" class="nav-logo">
+    <img src="JAM.png" alt="JAAM" style="height:40px;width:auto;display:block;mix-blend-mode:screen;">
+  </a>
+  <div class="nav-center">JAAM <span>Events</span></div>
+  <div class="nav-right">
+    <a href="jaam-profile.html" class="nav-link">My Profile</a>
+    <a href="jaam-directory.html" class="nav-link">Directory</a>
+    <a href="jaam-event-admin.html" class="nav-link" id="admin-events-link" style="display:none;color:var(--electric);border:1px solid rgba(255,122,47,0.3);padding:6px 14px;">⚙ Event Admin</a>
+    <div class="nav-user">Hi, <span id="nav-name">...</span></div>
+    <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+    <button class="hamburger" id="hamburger" onclick="toggleDrawer()"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- Loading -->
+<div class="loading-screen" id="loading-screen">
+  <div class="big-spinner"></div>
+  <p>Loading events...</p>
+</div>
+
+<!-- Main -->
+<div class="main" id="main">
+
+  <div class="page-header">
+    <div class="page-eyebrow">Live & Upcoming</div>
+    <div class="page-title">The Stage.</div>
+    <div class="page-subtitle">Concerts, showcases, open mics, and more from the JAAM community. Get your tickets before they're gone.</div>
+  </div>
+
+  <div class="filter-bar">
+    <button class="filter-btn active" onclick="setFilter('all', this)">All Events</button>
+    <button class="filter-btn" onclick="setFilter('upcoming', this)">Upcoming</button>
+    <button class="filter-btn" onclick="setFilter('free', this)">Free Entry</button>
+    <button class="filter-btn" onclick="setFilter('paid', this)">Ticketed</button>
+    <div class="filter-spacer"></div>
+    <div class="results-count"><span id="result-count">—</span> events</div>
+  </div>
+
+  <div class="events-wrap">
+    <div class="section-label" id="section-label">All Upcoming Events</div>
+    <div class="events-grid" id="events-grid"></div>
+  </div>
+
+</div>
+
+<!-- Event Detail Modal -->
+<div class="modal-overlay" id="event-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-banner" id="modal-banner">
+      <div class="modal-banner-bg" id="modal-banner-bg"></div>
+      <div class="modal-banner-gradient"></div>
+      <div class="modal-banner-placeholder" id="modal-banner-placeholder">JAAM</div>
+    </div>
+    <div class="modal-header">
+      <div class="modal-eyebrow" id="modal-eyebrow">Event</div>
+      <div class="modal-title" id="modal-title">—</div>
+      <div class="modal-meta" id="modal-meta">—</div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-detail-row">
+        <div class="modal-detail-cell">
+          <div class="modal-detail-label">Date & Time</div>
+          <div class="modal-detail-value" id="modal-datetime">—</div>
+        </div>
+        <div class="modal-detail-cell">
+          <div class="modal-detail-label">Venue</div>
+          <div class="modal-detail-value" id="modal-venue">—</div>
+        </div>
+      </div>
+      <div class="modal-detail-row">
+        <div class="modal-detail-cell">
+          <div class="modal-detail-label">Price per Ticket</div>
+          <div class="modal-detail-value highlight" id="modal-price">—</div>
+        </div>
+        <div class="modal-detail-cell">
+          <div class="modal-detail-label">Availability</div>
+          <div class="modal-detail-value" id="modal-avail">—</div>
+        </div>
+      </div>
+
+      <div class="modal-description" id="modal-desc">No description provided.</div>
+
+      <div class="ticket-selector" id="ticket-selector">
+        <div class="ticket-selector-label">Number of Tickets</div>
+        <div class="ticket-qty">
+          <button class="qty-btn" onclick="changeQty(-1)">−</button>
+          <div class="qty-display" id="qty-display">1</div>
+          <button class="qty-btn" onclick="changeQty(1)">+</button>
+        </div>
+        <div class="ticket-total">Total: <span id="ticket-total-val">—</span></div>
+      </div>
+
+      <button class="cta-btn" id="modal-cta" onclick="goCheckout()">
+        <span id="cta-text">GET TICKETS</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+var sbClient = null;
+var allEvents = [];
+var currentFilter = 'all';
+var currentEvent = null;
+var ticketQty = 1;
+
+window.addEventListener('load', function() {
+  try {
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    sbClient.auth.getSession().then(function(res) {
+      if (!res.data || !res.data.session) {
+        window.location.href = 'jaam-login.html';
+        return;
+      }
+      var user = res.data.session.user;
+      var name = (user.user_metadata && user.user_metadata.first_name) ? user.user_metadata.first_name : user.email.split('@')[0];
+      document.getElementById('nav-name').textContent = name;
+      if (ADMIN_EMAILS.includes(user.email)) {
+        document.getElementById('admin-events-link').style.display = 'inline-flex';
+        var da = document.getElementById('drawer-admin-link');
+        if (da) da.classList.add('show');
+      }
+      loadEvents();
+    });
+  } catch(e) {
+    console.warn('Supabase:', e);
+    // Load with demo data if no Supabase
+    loadEvents();
+  }
+});
+
+function loadEvents() {
+  if (!sbClient) { allEvents = getDemoEvents(); renderPage(); return; }
+
+  sbClient.from('events').select('*').order('event_date', { ascending: true })
+    .then(function(res) {
+      if (res.error) {
+        // Supabase error — fall back to demo data
+        allEvents = getDemoEvents();
+      } else {
+        // Use real data (even if empty — that means no events yet)
+        allEvents = res.data || [];
+      }
+      renderPage();
+    })
+    .catch(function() {
+      allEvents = getDemoEvents();
+      renderPage();
+    });
+}
+
+function renderPage() {
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('main').classList.add('show');
+  applyFilter();
+}
+
+function getDemoEvents() {
+  return [
+    { id: 1, title: 'JAAM Open Mic Night', venue: 'The Underground Stage', location: 'Jeddah, Saudi Arabia', event_date: '2026-03-15T20:00:00', price: 0, capacity: 100, tickets_sold: 42, category: 'Open Mic', description: 'Monthly open mic night for all JAAM members and friends. Any genre welcome. Sign up at the door for a 5-minute slot.' },
+    { id: 2, title: 'Summer Showcase Vol. 3', venue: 'Al Balad Cultural Center', location: 'Jeddah, Saudi Arabia', event_date: '2026-03-28T19:30:00', price: 75, capacity: 200, tickets_sold: 156, category: 'Showcase', description: 'Annual summer showcase featuring 12 JAAM artists across multiple genres. A night of original music, visual art displays, and live performances.' },
+    { id: 3, title: 'Electronic Futures', venue: 'Warehouse 7', location: 'Riyadh, Saudi Arabia', event_date: '2026-04-05T22:00:00', price: 120, capacity: 300, tickets_sold: 300, category: 'Electronic', description: 'A deep dive into electronic music with JAAM producers and DJs. Featuring live sets, AV visuals, and an after-party.' },
+    { id: 4, title: 'Acoustic Sessions', venue: 'Café Tawlet', location: 'Jeddah, Saudi Arabia', event_date: '2026-04-12T18:00:00', price: 0, capacity: 50, tickets_sold: 12, category: 'Acoustic', description: 'Intimate acoustic session in a cosy café setting. Limited seats — first come, first served.' },
+    { id: 5, title: 'JAAM Annual Gala', venue: 'Rosewood Hotel Ballroom', location: 'Jeddah, Saudi Arabia', event_date: '2026-05-01T19:00:00', price: 350, capacity: 150, tickets_sold: 80, category: 'Gala', description: 'The most anticipated event of the JAAM calendar. Black-tie optional. Featuring live performances, award ceremony, and networking dinner.' },
+    { id: 6, title: 'Beat Lab Workshop', venue: 'JAAM HQ', location: 'Jeddah, Saudi Arabia', event_date: '2026-05-15T15:00:00', price: 50, capacity: 20, tickets_sold: 8, category: 'Workshop', description: 'Hands-on beat production workshop with top JAAM producers. Bring your laptop and curiosity. Seats are very limited.' },
+  ];
+}
+
+function setFilter(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+  applyFilter();
+}
+
+function applyFilter() {
+  var now = new Date();
+  var filtered = allEvents.filter(function(e) {
+    var eDate = new Date(e.event_date);
+    if (currentFilter === 'upcoming') return eDate > now;
+    if (currentFilter === 'free') return e.price === 0;
+    if (currentFilter === 'paid') return e.price > 0;
+    return true;
+  });
+
+  var labels = { all: 'All Events', upcoming: 'Upcoming Events', free: 'Free Entry Events', paid: 'Ticketed Events' };
+  document.getElementById('section-label').textContent = labels[currentFilter] || 'Events';
+  renderEvents(filtered);
+}
+
+// ── Expiry helpers (shared logic with scanner)
+var EXPIRY_GRACE_HOURS = 3;
+function isEventPast(eventObj) {
+  if (!eventObj || !eventObj.event_date) return false;
+  var expiry = new Date(new Date(eventObj.event_date).getTime() + EXPIRY_GRACE_HOURS * 3600000);
+  return Date.now() > expiry.getTime();
+}
+function formatPastTime(eventObj) {
+  if (!eventObj || !eventObj.event_date) return 'Unknown date';
+  var d = new Date(eventObj.event_date);
+  return d.toLocaleDateString('en-US', {weekday:'short',month:'short',day:'numeric',year:'numeric'}) +
+         ' at ' + d.toLocaleTimeString('en-US', {hour:'2-digit',minute:'2-digit'});
+}
+
+function renderEvents(events) {
+  document.getElementById('result-count').textContent = events.length;
+  var grid = document.getElementById('events-grid');
+
+  if (events.length === 0) {
+    grid.innerHTML = '<div class="empty-state"><div class="empty-icon">🎸</div><div class="empty-title">No Events Found</div><div class="empty-sub">Check back soon — more events coming.</div></div>';
+    return;
+  }
+
+  var html = '';
+  events.forEach(function(e, i) {
+    var date = new Date(e.event_date);
+    var month = date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+    var day = date.getDate();
+    var isFree = e.price === 0;
+    var soldOut = e.tickets_sold >= e.capacity;
+    var remaining = e.capacity - (e.tickets_sold || 0);
+    var fewLeft = !soldOut && remaining <= 20;
+
+    var isPast = isEventPast(e);
+    var statusClass = isPast ? 'muted' : (soldOut ? 'sold-out' : (isFree ? 'free' : 'active'));
+    var priceStr = isFree ? 'FREE' : 'SAR ' + e.price;
+    var priceClass = isFree ? 'free' : '';
+
+    var tagHtml = '';
+    if (isPast) tagHtml = '<span class="event-tag past-event">&#9200; Event Ended</span>';
+    else if (soldOut) tagHtml = '<span class="event-tag sold-out">Sold Out</span>';
+    else if (fewLeft) tagHtml = '<span class="event-tag few-left">' + remaining + ' left</span>';
+    else if (isFree) tagHtml = '<span class="event-tag free-tag">Free Entry</span>';
+    else tagHtml = '<span class="event-tag available">' + remaining + ' available</span>';
+
+    var globalIdx = allEvents.indexOf(e);
+
+    // Parse image url + position
+    var rawUrl   = e.image_url || '';
+    var posMatch = rawUrl.match(/#pos=([\d.]+),([\d.]+),([\d.]+)/);
+    var cleanUrl = rawUrl.split('#')[0];
+    var bgSize   = posMatch ? posMatch[3] + '%' : '150%';
+    var bgPos    = posMatch ? posMatch[1] + '% ' + posMatch[2] + '%' : '50% 50%';
+
+    var imgHtml = cleanUrl
+      ? '<div class="event-card-img-bg" style="background-image:url(' + cleanUrl + ');background-size:' + bgSize + ';background-position:' + bgPos + ';"></div>' +
+        '<div class="event-card-img-gradient"></div>'
+      : '<div class="event-card-img-placeholder">JAAM</div>';
+
+    html += '<div class="event-card' + (isPast ? ' is-past' : '') + '" onclick="openEvent(' + globalIdx + ')" style="animation-delay:' + (i * 0.06) + 's">' +
+      '<div class="event-card-status ' + statusClass + '"></div>' +
+      '<div class="event-card-img">' + imgHtml + '</div>' +
+      '<div class="event-card-top">' +
+        '<div class="event-date-badge"><div class="event-date-month">' + month + '</div><div class="event-date-day">' + day + '</div></div>' +
+        '<div class="event-name">' + esc(e.title) + '</div>' +
+        '<div class="event-venue">' + esc(e.venue || '') + '</div>' +
+        '<div class="event-location">' + esc(e.location || '') + '</div>' +
+      '</div>' +
+      '<div class="event-card-bottom">' +
+        '<div class="event-price"><div class="event-price-label">From</div><div class="event-price-value ' + priceClass + '">' + priceStr + '</div></div>' +
+        '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">' +
+          tagHtml +
+          '<div class="card-cta">View Details →</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  });
+
+  grid.innerHTML = html;
+}
+
+function openEvent(idx) {
+  var e = allEvents[idx];
+  if (!e) return;
+  currentEvent = e;
+  ticketQty = 1;
+
+  var date = new Date(e.event_date);
+  var dateStr = date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  var timeStr = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  var isFree = e.price === 0;
+  var soldOut = (e.tickets_sold || 0) >= e.capacity;
+  var remaining = e.capacity - (e.tickets_sold || 0);
+
+  // Set modal banner image
+  var rawUrl   = e.image_url || '';
+  var posMatch2 = rawUrl.match(/#pos=([\d.]+),([\d.]+),([\d.]+)/);
+  var cleanUrl2 = rawUrl.split('#')[0];
+  var mbg = document.getElementById('modal-banner-bg');
+  var mph = document.getElementById('modal-banner-placeholder');
+  var mbn = document.getElementById('modal-banner');
+  if (cleanUrl2) {
+    var bgSize2 = posMatch2 ? posMatch2[3] + '%' : '150%';
+    var bgPos2  = posMatch2 ? posMatch2[1] + '% ' + posMatch2[2] + '%' : '50% 50%';
+    mbg.style.backgroundImage    = 'url(' + cleanUrl2 + ')';
+    mbg.style.backgroundSize     = bgSize2;
+    mbg.style.backgroundPosition = bgPos2;
+    mph.style.display = 'none';
+    mbn.style.display = '';
+  } else {
+    mbg.style.backgroundImage = '';
+    mph.style.display = '';
+    mbn.style.display = 'none';
+  }
+
+  document.getElementById('modal-eyebrow').textContent = (e.category || 'Event').toUpperCase();
+  document.getElementById('modal-title').textContent = e.title;
+  document.getElementById('modal-meta').textContent = e.venue + (e.location ? ' · ' + e.location : '');
+  document.getElementById('modal-datetime').textContent = dateStr + ' at ' + timeStr;
+  document.getElementById('modal-venue').textContent = e.venue || '—';
+  document.getElementById('modal-desc').textContent = e.description || 'No description provided.';
+
+  var priceEl = document.getElementById('modal-price');
+  if (isFree) { priceEl.textContent = 'FREE'; priceEl.className = 'modal-detail-value free-val'; }
+  else { priceEl.textContent = 'SAR ' + e.price; priceEl.className = 'modal-detail-value highlight'; }
+
+  var availEl = document.getElementById('modal-avail');
+  if (soldOut) { availEl.textContent = 'Sold Out'; availEl.style.color = 'var(--red)'; }
+  else { availEl.textContent = remaining + ' of ' + e.capacity + ' remaining'; availEl.style.color = 'var(--success)'; }
+
+  var isPast = isEventPast(e);
+
+  // Ticket selector
+  var selector = document.getElementById('ticket-selector');
+  selector.style.display = (isPast || soldOut) ? 'none' : 'block';
+  if (!isPast) updateQtyDisplay(e);
+
+  var cta = document.getElementById('modal-cta');
+  var ctaText = document.getElementById('cta-text');
+  var selector = document.getElementById('ticket-selector');
+  if (isPast) {
+    cta.disabled = true;
+    ctaText.textContent = '⏰  EVENT ENDED — ' + formatPastTime(e);
+    cta.className = 'cta-btn';
+    cta.style.cssText = 'background:rgba(120,120,140,0.15);color:var(--muted);border:1px solid rgba(120,120,140,0.3);cursor:not-allowed;';
+    selector.style.display = 'none';
+  } else if (soldOut) {
+    cta.disabled = true;
+    ctaText.textContent = 'SOLD OUT';
+    cta.className = 'cta-btn';
+    cta.style.cssText = '';
+  } else if (isFree) {
+    cta.disabled = false;
+    ctaText.textContent = 'RESERVE FREE TICKET';
+    cta.className = 'cta-btn free-btn';
+    cta.style.cssText = '';
+  } else {
+    cta.disabled = false;
+    ctaText.textContent = 'GET TICKETS';
+    cta.className = 'cta-btn';
+    cta.style.cssText = '';
+  }
+
+  document.getElementById('event-modal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function changeQty(delta) {
+  if (!currentEvent) return;
+  var remaining = currentEvent.capacity - (currentEvent.tickets_sold || 0);
+  ticketQty = Math.max(1, Math.min(ticketQty + delta, remaining, 10));
+  updateQtyDisplay(currentEvent);
+}
+
+function updateQtyDisplay(e) {
+  document.getElementById('qty-display').textContent = ticketQty;
+  var total = e.price === 0 ? 'FREE' : 'SAR ' + (e.price * ticketQty).toLocaleString();
+  document.getElementById('ticket-total-val').textContent = total;
+}
+
+function goCheckout() {
+  if (!currentEvent) return;
+  var params = new URLSearchParams({
+    event_id: currentEvent.id,
+    qty: ticketQty
+  });
+  window.location.href = 'jaam-checkout.html?' + params.toString();
+}
+
+function closeModal() {
+  document.getElementById('event-modal').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+document.getElementById('event-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeModal();
+});
+
+function toggleDrawer() {
+  var h = document.getElementById('hamburger');
+  var d = document.getElementById('mobile-drawer');
+  var o = document.getElementById('drawer-overlay');
+  var open = d.classList.toggle('open');
+  h.classList.toggle('open', open);
+  o.classList.toggle('open', open);
+}
+function closeDrawer() {
+  ['hamburger','mobile-drawer','drawer-overlay'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.classList.remove('open');
+  });
+}
+
+function doLogout() {
+  if (sbClient) sbClient.auth.signOut().then(function() { window.location.href = 'jaam-login.html'; });
+  else window.location.href = 'jaam-login.html';
+}
+
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+</script>
+</body>
+</html>
